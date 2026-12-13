@@ -1,3 +1,4 @@
+import { Connections } from "./Connections";
 import { useState } from "react";
 import { request, type Me, type T } from "./client";
 import type { Setup } from "../../../packages/shared/settings";
@@ -198,12 +199,7 @@ export function Settings({
 						</label>
 					</>
 				)}
-				{(step === 2 || step === 6) && (
-					<p>
-						Gmail · Google Calendar · WhatsApp —{" "}
-						{t("Not connected", "غير متصل")}
-					</p>
-				)}
+				{(step === 2 || step === 6) && <Connections t={t} />}
 				{config && step === 3 && (
 					<>
 						<p>
