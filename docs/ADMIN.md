@@ -14,3 +14,7 @@
 Access changes apply to one record and its file versions. Open a confidential or private item you authored to grant the other user read access or revoke it. Linked items have their own independent visibility. Revocation prevents subsequent downloads and does not erase previously downloaded copies.
 
 For meetings and dated tasks, choose daily or weekly repetition and 2 to 26 occurrences. The series uses fixed Dubai intervals. A conflict rolls back the entire meeting series. Each saved occurrence can be edited separately. The report link on Home shows authorized upcoming deadlines, overdue items, meetings and approved briefings for one or seven days. Lists are capped at 40 items per group and 20 briefings.
+
+## Notification icon
+
+For the local OneSignal app, choose Select image under Default icon URL and upload public/onesignal-icon.png (256 x 256). Localhost cannot serve a public HTTPS image. When deployed with a public HTTPS BASE_URL, Chrome and Firefox notification payloads use the hosted /onesignal-icon.png. The same gold building appears in the browser tab and installable app.

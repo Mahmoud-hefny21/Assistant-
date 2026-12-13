@@ -38,6 +38,9 @@ push.post("/push", async (req, res) => {
 });
 export async function notify(ids: string[], key: string) {
 	ensure(configured(), 503, "configuration");
+	const icon = process.env.BASE_URL?.startsWith("https://")
+		? new URL("/onesignal-icon.png", process.env.BASE_URL).href
+		: undefined;
 	const response = await fetch(
 		"https://api.onesignal.com/notifications?c=push",
 		{
@@ -50,6 +53,8 @@ export async function notify(ids: string[], key: string) {
 				app_id: process.env.ONESIGNAL_APP_ID,
 				include_subscription_ids: ids,
 				idempotency_key: key,
+				chrome_web_icon: icon,
+				firefox_icon: icon,
 				contents: {
 					en: "Open your workspace for an update.",
 					ar: "افتح مساحة العمل للاطلاع على تحديث.",

@@ -12,3 +12,5 @@ docs
 *.dump
 *.log
 !public/onesignal-icon.png
+
+!public/icon-*.png
