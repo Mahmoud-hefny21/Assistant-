@@ -14,7 +14,9 @@ Register Google Web OAuth redirects ending in /api/v1/callback and /api/v1/googl
 
 Keep GEMINI_PRIVACY_APPROVED=no. Until independent approval of [current Gemini terms](https://ai.google.dev/gemini-api/terms), UAE availability, model, quota and data processing, do not transmit personal or confidential sources. Use a dedicated non-billed project only after verification. GEMINI_FREE_PROJECT_VERIFIED is an operator attestation, not automatic billing detection. With it set to yes and the privacy gate still off, a saved model, unpaused setting and positive daily limit allow a synthetic test. There is no paid fallback. No production data was transmitted.
 
-Do not enable production document intake before malware scanning, privacy controls and an approved retention process. Do not record meetings. No external send is authorized by approving an internal draft. Keep web push and WhatsApp disabled pending approval and live validation.## Messaging and devices
+Do not enable production document intake before malware scanning, privacy controls and an approved retention process. Do not record meetings. No external send is authorized by approving an internal draft. Keep web push and WhatsApp disabled pending approval and live validation.
+
+## Messaging and devices
 
 Use a dedicated non-billed test project for each service where possible. Verify spending controls before enabling a provider. Test OAuth revocation, webhook retries, sender and recipient identity, delivery reconciliation and mobile installation with approved accounts before use. Gmail sending requires the separate gmail.send authorization. The delivery lock remains in place for running or unknown attempts. Reconcile against provider records before making any recovery decision.
 

@@ -8,6 +8,7 @@
 6. Review AI output against the original before approval. Only shared notes can currently be submitted from the UI. Approved records are shared. Snoozing removes items from pending counts and leaves them accessible under Review. It does not schedule automatic resurfacing. Draft approval never sends.
 7. To send, open an existing draft, verify the saved version, account, recipient and content and use the explicit send confirmation. If delivery is uncertain, inspect the provider's sent records before reconciliation. Do not duplicate the draft to bypass the lock.
 8. Enable push only after organizational approval. Use the device subscription and test buttons from your own profile. Delivery is not guaranteed. Sign out from Settings when finished.
+
 ## Record access and scheduling
 
 Access changes apply to one record and its file versions. Open a confidential or private item you authored to grant the other user read access or revoke it. Linked items have their own independent visibility. Revocation prevents subsequent downloads and does not erase previously downloaded copies.
