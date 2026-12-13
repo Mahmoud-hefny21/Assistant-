@@ -9,6 +9,8 @@ app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],styleSr
 app.use('/api',(req,res,next)=>{res.set({'Cache-Control':'no-store','X-Request-ID':randomUUID()});next()})
 app.get('/api/v1/live',(_req,res)=>res.json({alive:true}))
 app.use('/api/v1',auth)
+import {workspace} from './workspace.ts'
+app.use('/api/v1',workspace)
 const errors:ErrorRequestHandler=(err,_req,res,_next)=>{
 const known=err instanceof Failure
 const invalid=err instanceof ZodError||err instanceof SyntaxError
