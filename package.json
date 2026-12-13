@@ -1,0 +1,53 @@
+{
+  "name": "executive-assistant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch apps/api/src/server.ts",
+    "build": "vite build",
+    "lint": "biome lint --diagnostic-level=error apps packages tests",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run lint && npm run check && npm test && npm run build",
+    "start": "tsx apps/api/src/server.ts",
+    "db": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@tanstack/react-query": "5",
+    "dotenv": "^17.4.2",
+    "express": "5",
+    "express-rate-limit": "8",
+    "google-auth-library": "10",
+    "helmet": "8",
+    "lucide-react": "latest",
+    "pg-boss": "12",
+    "react": "19",
+    "react-dom": "19",
+    "socket.io": "4",
+    "socket.io-client": "4",
+    "tsx": "4",
+    "zod": "4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2",
+    "@playwright/test": "1",
+    "@tailwindcss/vite": "4",
+    "@types/express": "5",
+    "@types/node": "24",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "embedded-postgres": "latest",
+    "prisma": "^7.10.1",
+    "tailwindcss": "4",
+    "typescript": "5",
+    "vite": "7",
+    "vitest": "4"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

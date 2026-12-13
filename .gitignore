@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.pem
+*.key
+*.log
+.local/
+playwright-report/
+test-results/
+*.dump
+*.png
+/OWNER_UI_REFERENCE.webp
+apps/api/src/generated/
