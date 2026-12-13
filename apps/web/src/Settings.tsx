@@ -1,3 +1,4 @@
+import { Analyze } from "./Review";
 import { Connections } from "./Connections";
 import { useState } from "react";
 import { request, type Me, type T } from "./client";
@@ -200,6 +201,7 @@ export function Settings({
 					</>
 				)}
 				{(step === 2 || step === 6) && <Connections t={t} />}
+				{config && step === 3 && <Analyze t={t} />}
 				{config && step === 3 && (
 					<>
 						<p>

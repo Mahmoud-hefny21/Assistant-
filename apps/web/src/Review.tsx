@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { request, type T } from "./client";
+import type { Entry } from "../../../packages/shared/records";
+export function Analyze({ t, id }: { t: T; id?: string }) {
+	const [status, set] = useState("");
+	return (
+		<div>
+			<button
+				type="button"
+				onClick={async () => {
+					try {
+						const r = await request<{ tokens: number; count: number }>(
+							"analysis",
+							{ id },
+						);
+						set(
+							t("Proposals", "مقترحات") +
+								" " +
+								r.count +
+								" · " +
+								r.tokens +
+								" tokens",
+						);
+					} catch (e) {
+						set(
+							t("Analysis blocked or failed", "التحليل محظور أو تعذر") +
+								" · " +
+								(e as Error).message,
+						);
+					}
+				}}
+			>
+				{id
+					? t("Analyze saved source", "تحليل المصدر المحفوظ")
+					: t(
+							"Test Gemini with synthetic data",
+							"اختبار جيميني ببيانات تجريبية",
+						)}
+			</button>
+			<p role="status">{status}</p>
+		</div>
+	);
+}
+export function Review({
+	t,
+	r,
+	refresh,
+}: {
+	t: T;
+	r: Entry;
+	refresh: () => void;
+}) {
+	const [msg, set] = useState("");
+	const [title, rename] = useState(r.title);
+	const [body, edit] = useState(r.body);
+	async function decide(action: string) {
+		if (
+			action === "approved" &&
+			!confirm(
+				t(
+					"I checked the evidence and uncertainties. Create a shared internal record?",
+					"راجعت الأدلة والشكوك. هل تريد إنشاء سجل مشترك؟",
+				),
+			)
+		)
+			return;
+		try {
+			await request("review/" + r.id, {
+				action,
+				version: r.version,
+				title,
+				body,
+				confirmed: action === "approved",
+			});
+			refresh();
+			location.hash = "proposal";
+		} catch {
+			set(
+				t(
+					"Decision failed. Check source and calendar.",
+					"تعذر القرار. راجع المصدر والتقويم.",
+				),
+			);
+		}
+	}
+	return (
+		<div>
+			<p>
+				{r.state} · {r.meta.type} · {r.meta.confidence} · {r.meta.change}
+			</p>
+			<blockquote>{r.meta.evidence}</blockquote>
+			<p>{String(r.meta.uncertainties)}</p>
+			<p>
+				{r.start} {r.end}
+			</p>
+			{["pending", "snoozed"].includes(r.state) && (
+				<>
+					<label>
+						{t("Proposal", "اقتراح")}
+						<input value={title} onChange={(e) => rename(e.target.value)} />
+					</label>
+					<label>
+						{t("Details", "التفاصيل")}
+						<textarea value={body} onChange={(e) => edit(e.target.value)} />
+					</label>
+					<div className="tabs">
+						{[
+							["approved", t("Approve", "اعتماد")],
+							["rejected", t("Reject", "رفض")],
+							["snoozed", t("Snooze", "تأجيل")],
+						].map(([key, name]) => (
+							<button type="button" key={key} onClick={() => decide(key)}>
+								{name}
+							</button>
+						))}
+					</div>
+				</>
+			)}
+			<p role="alert">{msg}</p>
+		</div>
+	);
+}

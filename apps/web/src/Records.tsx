@@ -1,3 +1,4 @@
+import { Analyze, Review } from "./Review";
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus, ChevronRight, Lock } from "lucide-react";
@@ -238,6 +239,7 @@ function Editor({
 		return (
 			<section>
 				<h1>{r?.title}</h1>
+				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
 				<p className="original">{r?.body}</p>
 				{r?.parentId && (
 					<a href={"#view/" + r.parentId}>{t("Source", "المصدر")}</a>
@@ -397,6 +399,10 @@ function Editor({
 						))}
 					</select>
 				</label>
+				{r &&
+					me.role === "admin" &&
+					kind === "note" &&
+					r.scope === "shared" && <Analyze t={t} id={r.id} />}
 				<p role="alert">{msg}</p>
 				<div className="row">
 					<a href={"#" + kind}>{t("Back", "رجوع")}</a>

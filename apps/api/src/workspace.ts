@@ -100,4 +100,5 @@ workspace.put("/profile", async (req, res) => {
 });
 import { records } from "./records.ts";
 import { google } from "./google.ts";
-workspace.use(records, google);
+import { ai } from "./ai.ts";
+workspace.use(records, google, ai);
