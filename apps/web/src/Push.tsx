@@ -23,6 +23,9 @@ function setup(appId: string) {
 			try {
 				await sdk.init({
 					appId,
+					allowLocalhostAsSecureOrigin:
+						location.protocol === "http:" &&
+						["localhost", "127.0.0.1"].includes(location.hostname),
 					serviceWorkerPath: "push/OneSignalSDKWorker.js",
 					serviceWorkerParam: { scope: "/push/" },
 					notifyButton: { enable: false },

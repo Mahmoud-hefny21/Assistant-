@@ -13,3 +13,4 @@ test-results/
 /OWNER_UI_REFERENCE.webp
 apps/api/src/generated/
 !docs/screenshots/*.png
+!public/onesignal-icon.png
