@@ -80,6 +80,10 @@ for (const role of ["admin", "owner"] as const)
 			await page.getByLabel("Company name").fill("Fixture Office");
 			await page.getByRole("button", { name: "Save & continue" }).click();
 			await expect(page.getByLabel("Authorized Google email")).toBeVisible();
+			await page.getByRole("button", { name: "AI", exact: true }).click();
+			await expect(
+				page.getByText("Test data only.", { exact: false }),
+			).toBeVisible();
 		}
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),

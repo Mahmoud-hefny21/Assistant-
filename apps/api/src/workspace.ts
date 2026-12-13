@@ -24,6 +24,10 @@ workspace.get("/me", async (_req, res) => {
 		timezone: config.timezone,
 		version: settings?.version || 0,
 		config: u.role === "admin" ? config : undefined,
+		geminiPrivacyApproved:
+			u.role === "admin"
+				? process.env.GEMINI_PRIVACY_APPROVED === "yes"
+				: undefined,
 	});
 });
 workspace.put("/setup", async (req, res) => {

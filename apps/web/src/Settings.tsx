@@ -207,10 +207,15 @@ export function Settings({
 				{config && step === 3 && (
 					<>
 						<p>
-							{t(
-								"Gemini blocked pending privacy approval",
-								"جيميني متوقف لحين الموافقة على الخصوصية",
-							)}
+							{me.geminiPrivacyApproved
+								? t(
+										"Privacy approval covers shared messages and notes only.",
+										"موافقة الخصوصية تشمل الرسائل والملاحظات المشتركة فقط.",
+									)
+								: t(
+										"Test data only. We won’t send messages or notes to Gemini without privacy approval. You can continue setup.",
+										"بيانات تجريبية فقط. لن نرسل الرسائل أو الملاحظات إلى جيميني قبل الموافقة على الخصوصية. يمكنك متابعة الإعداد.",
+									)}
 						</p>
 						{field(t("Model", "النموذج"), config.model, (model) =>
 							update({ model }),

@@ -6,6 +6,7 @@ export type Me = {
 	email: string;
 	profile: Setup["owner"];
 	config?: Setup;
+	geminiPrivacyApproved?: boolean;
 	version: number;
 	company: string;
 	logo: string;
