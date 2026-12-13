@@ -23,9 +23,11 @@ test("concurrent events exclude overlap but allow touching intervals and cancell
 	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 	await slot(10);
 	await db.item.updateMany({
-		where: { kind: "event" },
+		where: { kind: "event", title: "Test", author: user.id },
 		data: { state: "cancelled" },
 	});
 	await slot(9);
-	await db.item.deleteMany({ where: { kind: "event" } });
+	await db.item.deleteMany({
+		where: { kind: "event", title: "Test", author: user.id },
+	});
 });

@@ -429,6 +429,12 @@ function Home({ me, t }: { me: Me; t: T }) {
 				</div>
 			</section>
 			<section className="ask">
+				<a href="#report">
+					<ClipboardList />
+					{t("Daily & weekly reports", "التقارير اليومية والأسبوعية")}
+				</a>
+			</section>
+			<section className="ask">
 				<a href="#assistant">
 					<Sparkles />
 					{t("Ask your AI assistant…", "اسأل مساعدك…")}

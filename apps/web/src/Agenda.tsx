@@ -1,3 +1,4 @@
+import { stateLabel } from "./state";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request, type T } from "./client";
@@ -115,7 +116,7 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 								<small>
 									{local(r.start!)} – {local(r.end!)}
 								</small>
-								{r.title} · {r.state}
+								{r.title} · {stateLabel(r.state, t)}
 							</span>
 						</a>
 					) : (

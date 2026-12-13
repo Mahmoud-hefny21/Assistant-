@@ -1,5 +1,7 @@
 import { SendDraft } from "./SendDraft";
 import { Grant } from "./Grant";
+import { Reports } from "./Reports";
+import { stateLabel } from "./state";
 import { ImportChat } from "./ImportChat";
 import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
@@ -60,7 +62,7 @@ export default function Records(props: Props) {
 	const list = useInfiniteQuery({
 		queryKey: ["list", kind, q],
 		initialPageParam: "",
-		enabled: !["view", "new", "alerts", "event"].includes(page),
+		enabled: !["view", "new", "alerts", "event", "report"].includes(page),
 		getNextPageParam: (r: { rows: Entry[]; next: string | null }) => r.next,
 		queryFn: ({ pageParam }) =>
 			request<{ rows: Entry[]; next: string | null }>("search", {
@@ -111,6 +113,7 @@ export default function Records(props: Props) {
 							: empty}
 			</section>
 		);
+	if (page === "report") return <Reports t={t} zone={me.timezone} />;
 	if (page === "event") return <Agenda t={t} zone={me.timezone} />;
 	if (page === "view")
 		return item.isPending ? (
@@ -203,7 +206,7 @@ export default function Records(props: Props) {
 									<span>
 										{r.title}
 										<small>
-											{labels[r.kind]} · {r.state}{" "}
+											{labels[r.kind]} · {stateLabel(r.state, t)}{" "}
 											{r.start &&
 												new Date(r.start).toLocaleString(t("en", "ar"), {
 													timeZone: me.timezone,
@@ -304,6 +307,9 @@ function Editor({
 				assignee: value("assignee") || null,
 				parentId: r?.parentId || parent || null,
 				version: r?.version || 0,
+				repeat: value("repeat")
+					? { frequency: value("repeat"), count: Number(value("count")) }
+					: undefined,
 			});
 			refresh();
 			location.hash = kind;
@@ -389,6 +395,34 @@ function Editor({
 						/>
 					</label>
 				)}
+				{(task || event) && !r && (
+					<div className="pair">
+						<label>
+							{t("Repeat in Dubai time", "التكرار بتوقيت دبي")}
+							<select name="repeat">
+								<option value="">{t("Once", "مرة واحدة")}</option>
+								<option value="daily">{t("Daily", "يومي")}</option>
+								<option value="weekly">{t("Weekly", "أسبوعي")}</option>
+							</select>
+						</label>
+						<label>
+							{t("Occurrences", "عدد المرات")}
+							<input
+								type="number"
+								name="count"
+								defaultValue={2}
+								min={2}
+								max={26}
+							/>
+						</label>
+					</div>
+				)}
+				{r?.meta.series && (
+					<p>
+						{t("Edit this occurrence only", "تعديل هذا الموعد فقط")} ·{" "}
+						{r.meta.occurrence}/{r.meta.count}
+					</p>
+				)}
 				{task && (
 					<>
 						<label>
@@ -431,7 +465,7 @@ function Editor({
 							"cancelled",
 						].map((s) => (
 							<option key={s} value={s}>
-								{s.replace("_", " ")}
+								{stateLabel(s, t)}
 							</option>
 						))}
 					</select>

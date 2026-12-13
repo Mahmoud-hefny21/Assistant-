@@ -107,6 +107,43 @@ test("busy masking, private search, idempotency, conflict, stale versions and al
 			await admin("home?from=" + start + "&to=" + end)
 		).json();
 		expect(home.busy).toEqual([{ start, end }]);
+		const series = {
+			...row,
+			title: "Series",
+			repeat: { frequency: "daily", count: 3 },
+			start: "2034-12-31T09:00:00.000Z",
+			end: "2034-12-31T10:00:00.000Z",
+		};
+		expect((await owner("items", series)).status).toBe(409);
+		expect((await (await owner("items?q=Series")).json()).rows).toHaveLength(0);
+		expect(
+			(
+				await owner("items", {
+					...series,
+					start: "2035-02-01T09:00:00.000Z",
+					end: "2035-02-01T10:00:00.000Z",
+				})
+			).status,
+		).toBe(200);
+		expect((await (await owner("items?q=Series")).json()).rows).toHaveLength(3);
+		const soon = new Date(Date.now() + 3600000).toISOString();
+		expect(
+			(
+				await owner("items", {
+					...row,
+					kind: "task",
+					title: "Private deadline",
+					start: soon,
+					end: null,
+				})
+			).status,
+		).toBe(200);
+		expect(await (await owner("report?days=1")).text()).toContain(
+			"Private deadline",
+		);
+		expect(await (await admin("report?days=7")).text()).not.toContain(
+			"Private deadline",
+		);
 		expect(JSON.stringify(home)).not.toContain("Hidden");
 		expect((await admin("items", { ...row, scope: "shared" })).status).toBe(
 			409,

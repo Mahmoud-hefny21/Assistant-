@@ -39,6 +39,13 @@ const schema = z
 		assignee: z.uuid().nullable(),
 		parentId: z.uuid().nullable(),
 		version: z.number().int().nonnegative(),
+		repeat: z
+			.object({
+				frequency: z.enum(["daily", "weekly"]),
+				count: z.number().int().min(2).max(26),
+			})
+			.strict()
+			.optional(),
 	})
 	.strict();
 export async function alert(
@@ -187,6 +194,54 @@ records.get("/agenda", async (req, res) => {
 		limited: events.length > 200 || busy.length > 200,
 	});
 });
+records.get("/report", async (req, res) => {
+	const days = z.enum(["1", "7"]).parse(req.query.days);
+	const now = new Date(),
+		until = new Date(+now + Number(days) * 86400000);
+	const allowed = visible(actor(res));
+	const due: Prisma.ItemWhereInput = {
+		...allowed,
+		kind: { in: ["task", "request", "document"] },
+		state: { notIn: ["completed", "cancelled", "declined"] },
+	};
+	const select = { id: true, title: true, start: true, updated: true };
+	const [overdue, meetings, upcoming, briefings] = await Promise.all([
+		db.item.findMany({
+			select,
+			where: { ...due, start: { lt: now } },
+			orderBy: { start: "asc" },
+			take: 40,
+		}),
+		db.item.findMany({
+			select,
+			where: {
+				...allowed,
+				kind: "event",
+				state: "open",
+				start: { gte: now, lt: until },
+			},
+			orderBy: { start: "asc" },
+			take: 40,
+		}),
+		db.item.findMany({
+			select,
+			where: { ...due, start: { gte: now, lt: until } },
+			orderBy: { start: "asc" },
+			take: 40,
+		}),
+		db.item.findMany({
+			select,
+			where: {
+				...allowed,
+				kind: "briefing",
+				updated: { gte: new Date(+now - Number(days) * 86400000) },
+			},
+			orderBy: { updated: "desc" },
+			take: 20,
+		}),
+	]);
+	res.json({ overdue, meetings, due: upcoming, briefings });
+});
 records.get("/home", async (req, res) => {
 	const u = actor(res);
 	const { from, to } = z
@@ -289,13 +344,21 @@ records.post("/items{/:id}", async (req, res) => {
 			data.scope === "confidential" ||
 			data.scope === (u.role === "owner" ? "private" : "internal"),
 	);
-	ensure(!data.assignee || data.scope === "shared" || data.assignee === u.id);
 	ensure(
-		data.kind !== "event" || (data.start && data.end && data.start < data.end),
+		data.kind === "task" ||
+			data.kind === "request" ||
+			["open", "cancelled"].includes(data.state),
 		400,
 		"invalid",
 	);
-	const { version, ...values } = data;
+	ensure(!data.assignee || data.scope === "shared" || data.assignee === u.id);
+	ensure(
+		data.kind !== "event" ||
+			(data.start && data.end && Date.parse(data.start) < Date.parse(data.end)),
+		400,
+		"invalid",
+	);
+	const { version, repeat, ...values } = data;
 	const change = { ...values, search: normalize(data.title + " " + data.body) };
 	const result = await db.$transaction(async (tx) => {
 		const old = await tx.audit.findUnique({
@@ -330,6 +393,33 @@ records.post("/items{/:id}", async (req, res) => {
 					data: { ...change, version: { increment: 1 } },
 				})
 			: await tx.item.create({ data: { ...change, author: u.id } });
+		if (repeat) {
+			ensure(
+				!id &&
+					["event", "task", "request"].includes(item.kind) &&
+					item.start &&
+					item.state === "open",
+				400,
+				"invalid",
+			);
+			const step = (repeat.frequency === "weekly" ? 7 : 1) * 86400000;
+			const first = +item.start;
+			const last = item.end ? +item.end : null;
+			await tx.item.createMany({
+				data: Array.from({ length: repeat.count - 1 }, (_, i) => ({
+					...change,
+					author: u.id,
+					start: new Date(first + step * (i + 1)),
+					end: last ? new Date(last + step * (i + 1)) : null,
+					zone: "Asia/Dubai",
+					meta: { series: item.id, occurrence: i + 2, ...repeat },
+				})),
+			});
+			await tx.item.update({
+				where: { id: item.id },
+				data: { meta: { series: item.id, occurrence: 1, ...repeat } },
+			});
+		}
 		await tx.audit.create({
 			data: {
 				action: id ? "edit" : "create",

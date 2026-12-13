@@ -12,3 +12,4 @@ test-results/
 *.png
 /OWNER_UI_REFERENCE.webp
 apps/api/src/generated/
+!docs/screenshots/*.png
