@@ -103,4 +103,5 @@ import { google } from "./google.ts";
 import { ai } from "./ai.ts";
 import { documents } from "./documents.ts";
 import { outbound } from "./send.ts";
-workspace.use(records, google, ai, documents, outbound);
+import { push } from "./push.ts";
+workspace.use(records, google, ai, documents, outbound, push);

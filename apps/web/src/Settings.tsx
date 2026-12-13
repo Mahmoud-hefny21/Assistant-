@@ -1,3 +1,4 @@
+import { Push } from "./Push";
 import { Analyze } from "./Review";
 import { Connections } from "./Connections";
 import { useState } from "react";
@@ -200,6 +201,7 @@ export function Settings({
 						</label>
 					</>
 				)}
+				{step === 6 && <Push t={t} />}
 				{(step === 2 || step === 6) && <Connections t={t} />}
 				{config && step === 3 && <Analyze t={t} />}
 				{config && step === 3 && (
@@ -242,7 +244,7 @@ export function Settings({
 								"تذكير المالك قبل الموعد بيوم",
 							)}
 						</label>
-						<p>OneSignal — {t("Not connected", "غير متصل")}</p>
+						<Push t={t} />
 					</>
 				)}
 				{step === 5 && (

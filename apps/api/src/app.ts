@@ -10,6 +10,14 @@ app.use(
 		contentSecurityPolicy: {
 			directives: {
 				defaultSrc: ["'self'"],
+				...(process.env.PUSH_APPROVED === "yes"
+					? {
+							scriptSrc: ["'self'", "https://cdn.onesignal.com"],
+							connectSrc: ["'self'", "https://*.onesignal.com"],
+							workerSrc: ["'self'"],
+							frameSrc: ["'self'", "https://*.onesignal.com"],
+						}
+					: {}),
 				styleSrc: ["'self'"],
 				frameAncestors: ["'none'"],
 			},

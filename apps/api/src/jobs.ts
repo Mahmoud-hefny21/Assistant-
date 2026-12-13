@@ -40,6 +40,7 @@ export async function remind(now = new Date()) {
 		changes.emit("changed", user.id);
 	}
 }
+import { drain } from "./push.ts";
 export async function startJobs() {
 	const boss = new PgBoss({
 		connectionString: process.env.DATABASE_URL,
@@ -48,7 +49,10 @@ export async function startJobs() {
 	boss.on("error", () => console.error("Reminder worker error"));
 	await boss.start();
 	await boss.createQueue("reminders", { retryLimit: 3, retryBackoff: true });
-	await boss.work("reminders", async () => remind());
+	await boss.work("reminders", async () => {
+		await remind();
+		await drain();
+	});
 	await boss.schedule("reminders", "* * * * *");
 	return boss;
 }

@@ -1,0 +1,2 @@
+CREATE TABLE "Device" (id uuid PRIMARY KEY, "userId" uuid NOT NULL REFERENCES "User"(id),created timestamptz NOT NULL DEFAULT now());
+ALTER TABLE "Alert" ADD COLUMN pushed boolean NOT NULL DEFAULT false;
