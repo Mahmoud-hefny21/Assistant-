@@ -29,6 +29,8 @@ app.use("/api", (req, res, next) => {
 	next();
 });
 app.get("/api/v1/live", (_req, res) => res.json({ alive: true }));
+import { inbound } from "./meta.ts";
+app.use("/api/v1", inbound);
 app.use("/api/v1", auth);
 import { workspace } from "./workspace.ts";
 app.use("/api/v1", workspace);

@@ -1,4 +1,5 @@
 import { SendDraft } from "./SendDraft";
+import { ImportChat } from "./ImportChat";
 import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
 import { Related } from "./Related";
@@ -150,6 +151,7 @@ export default function Records(props: Props) {
 					))}
 				</div>
 			)}
+			{kind === "message" && <ImportChat t={t} refresh={refresh} />}
 			{["message", "draft"].includes(kind) && (
 				<div className="tabs">
 					<a href="#message">{labels.message}</a>
@@ -245,7 +247,21 @@ function Editor({
 				<h1>{r?.title}</h1>
 				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
 				{kind === "message" && r && <Related r={r} t={t} />}
+				{r?.sourceAt && (
+					<p>
+						{String(r.meta.channel || r.meta.sender || "")} ·{" "}
+						{new Date(r.sourceAt).toLocaleString(t("en", "ar"), {
+							timeZone: me.timezone,
+						})}
+					</p>
+				)}
 				<p className="original">{r?.body}</p>
+				{r?.meta.original && (
+					<details>
+						<summary>{t("Original", "الأصل")}</summary>
+						<p className="original">{r.meta.original}</p>
+					</details>
+				)}
 				{r?.parentId && (
 					<a href={"#view/" + r.parentId}>{t("Source", "المصدر")}</a>
 				)}

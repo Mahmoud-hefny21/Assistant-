@@ -56,12 +56,13 @@ async function gmail(a: Account, item: Item, to: string) {
 		.min(1)
 		.parse((await response.json()).id);
 }
+import { sendMeta } from "./meta.ts";
 const schema = z
 	.object({
 		id: z.uuid(),
 		version: z.number().int().positive(),
 		account: z.uuid(),
-		to: email,
+		to: z.union([email, z.string().regex(/^\d{6,15}$/)]),
 		confirm: z.literal("send"),
 	})
 	.strict();
@@ -76,7 +77,7 @@ export async function deliver(
 		where: {
 			id: d.account,
 			userId: u.id,
-			provider: "send",
+			provider: email.safeParse(d.to).success ? "send" : "meta",
 			status: "authorized",
 		},
 	});
@@ -93,6 +94,32 @@ export async function deliver(
 			},
 		});
 		ensure(item && item.body.trim(), 409, "conflict");
+		if (a.provider === "meta") {
+			ensure(
+				process.env.META_APPROVED === "yes" &&
+					process.env.META_SEND_APPROVED === "yes" &&
+					a.address === process.env.META_PHONE_ID &&
+					item.parentId &&
+					item.body.length <= 4096,
+			);
+			const parent = await tx.item.findFirst({
+				where: {
+					id: item.parentId,
+					kind: "message",
+					accountId: a.id,
+					author: u.id,
+					sourceAt: {
+						gt: new Date(Date.now() - 23 * 3600000),
+						lte: new Date(),
+					},
+				},
+			});
+			ensure(
+				parent && (parent.meta as { sender: string }).sender === d.to,
+				403,
+				"window",
+			);
+		}
 		ensure(
 			!(await tx.delivery.findFirst({
 				where: { itemId: d.id, state: { in: ["running", "unknown"] } },
@@ -115,7 +142,11 @@ export async function deliver(
 		return { delivery, item };
 	});
 	try {
-		const external = await send(a, item, d.to);
+		const external = await (a.provider === "meta" ? sendMeta : send)(
+			a,
+			item,
+			d.to,
+		);
 		await db.delivery.update({
 			where: { id: delivery.id },
 			data: { state: "accepted", external },

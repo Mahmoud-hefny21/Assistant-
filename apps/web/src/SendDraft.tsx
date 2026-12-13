@@ -1,8 +1,15 @@
+import { useMeta } from "./Meta";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type T, request } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 export function SendDraft({ r, t }: { r: Entry; t: T }) {
+	const meta = useMeta();
+	const source = useQuery({
+		queryKey: ["item", r.parentId],
+		enabled: !!r.parentId,
+		queryFn: () => request<Entry>("item/" + r.parentId),
+	});
 	const [to, address] = useState("");
 	const [status, set] = useState("");
 	const [busy, wait] = useState(false);
@@ -23,14 +30,14 @@ export function SendDraft({ r, t }: { r: Entry; t: T }) {
 	const eligible = accounts.data?.filter(
 		(a) => a.provider === "send" && a.status === "authorized",
 	);
-	async function send(account: string, from: string) {
+	async function send(account: string, from: string, recipient = to) {
 		if (
 			!confirm(
 				t("Send this saved version now?", "إرسال هذه النسخة المحفوظة الآن؟") +
 					"\n" +
 					from +
 					" → " +
-					to +
+					recipient +
 					"\n" +
 					r.title +
 					"\n" +
@@ -44,10 +51,10 @@ export function SendDraft({ r, t }: { r: Entry; t: T }) {
 				id: r.id,
 				version: r.version,
 				account,
-				to,
+				to: recipient,
 				confirm: "send",
 			});
-			set(t("Accepted by Gmail", "قبله جيميل"));
+			set(t("Accepted by provider", "تم قبول الطلب"));
 		} catch {
 			set(
 				t(
@@ -66,6 +73,19 @@ export function SendDraft({ r, t }: { r: Entry; t: T }) {
 			<p className="original">
 				{r.title} · {r.body}
 			</p>
+			{meta.data?.send &&
+				meta.data.account?.status === "authorized" &&
+				source.data?.meta.channel === "WhatsApp" && (
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() =>
+							send(meta.data!.account!.id, "WhatsApp", source.data!.meta.sender)
+						}
+					>
+						{t("Send WhatsApp reply", "إرسال رد واتساب")}
+					</button>
+				)}
 			{eligible?.length ? (
 				<>
 					<label>

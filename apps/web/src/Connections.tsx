@@ -1,3 +1,4 @@
+import { Meta } from "./Meta";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type T, request } from "./client";
@@ -90,7 +91,7 @@ export function Connections({ t }: { t: T }) {
 				</div>
 			))}
 			<p role="status">{q.error ? t("Unavailable", "غير متاح") : msg}</p>
-			<p>WhatsApp — {t("Not connected", "غير متصل")}</p>
+			<Meta t={t} />
 		</div>
 	);
 }

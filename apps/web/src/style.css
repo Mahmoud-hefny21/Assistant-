@@ -534,3 +534,14 @@ input[type="checkbox"] {
 		min-height: 60px;
 	}
 }
+.preview {
+	max-height: 18rem;
+	overflow: auto;
+}
+.preview p {
+	white-space: pre-wrap;
+}
+summary {
+	cursor: pointer;
+	padding-block: 12px;
+}
