@@ -32,10 +32,16 @@ test("busy masking, private search, idempotency, conflict, stale versions and al
 						cookie: "__Host-session=" + key,
 						origin: process.env.BASE_URL!,
 						"X-Workspace": "1",
-						"Content-Type": "application/json",
+						"Content-Type":
+							typeof data === "string" ? "text/plain" : "application/json",
 						"Idempotency-Key": id,
 					},
-					body: data ? JSON.stringify(data) : undefined,
+					body:
+						typeof data === "string"
+							? data
+							: data
+								? JSON.stringify(data)
+								: undefined,
 					method: data ? "POST" : "GET",
 				});
 		}
@@ -59,8 +65,21 @@ test("busy masking, private search, idempotency, conflict, stale versions and al
 		const key = randomUUID();
 		const { id } = await (await owner("items", row, key)).json();
 		expect(id).toBeTruthy();
+		const doc = await (
+			await owner("items", { ...row, kind: "document" })
+		).json();
+		const path = "files/" + doc.id;
+		const content = "وثيقة خاصة";
+		const version = await (await owner(path, content)).json();
+		expect(version.id).toBeTruthy();
+		expect((await (await owner(path, content)).json()).id).toBe(version.id);
+		expect(await (await owner(path + "/" + version.id)).text()).toBe(content);
+		expect((await admin(path + "/" + version.id)).status).toBe(404);
+		expect((await admin(path, "overwrite")).status).toBe(404);
 		expect((await (await owner("items", row, key)).json()).id).toEqual(id);
-		expect((await (await owner("items?q=خاص")).json()).rows.length).toBe(1);
+		expect(
+			(await (await owner("items?q=خاص&kind=event")).json()).rows.length,
+		).toBe(1);
 		expect((await (await admin("items?q=Hidden")).json()).rows).toEqual([]);
 		expect((await admin("item/" + id)).status).toBe(404);
 		expect((await admin("items", row)).status).toBe(403);

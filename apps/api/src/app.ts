@@ -47,4 +47,24 @@ app.use("/api", (_req, res) =>
 		.status(404)
 		.json({ error: "missing", requestId: res.get("X-Request-ID") }),
 );
+import { resolve } from "node:path";
+app.get("/assets/:name", (req, res, next) => {
+	const file = req.params.name;
+	if (!/^[a-zA-Z0-9_-]+\.(js|css)$/.test(file)) return next();
+	const encoding = req.acceptsEncodings("br", "gzip", "identity");
+	res.vary("Accept-Encoding");
+	if (!encoding || encoding === "identity") return next();
+	res
+		.type(file.endsWith(".js") ? "js" : "css")
+		.set("Content-Encoding", encoding);
+	res.sendFile(
+		resolve("dist/assets", file + (encoding === "br" ? ".br" : ".gz")),
+		(err) => {
+			if (err && !res.headersSent) {
+				res.removeHeader("Content-Encoding");
+				next();
+			}
+		},
+	);
+});
 app.use(express.static("dist"));

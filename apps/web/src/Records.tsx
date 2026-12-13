@@ -1,3 +1,5 @@
+import { Versions } from "./Versions";
+import { Related } from "./Related";
 import { Analyze, Review } from "./Review";
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -57,14 +59,11 @@ export default function Records(props: Props) {
 		enabled: !["view", "new", "alerts"].includes(page),
 		getNextPageParam: (r: { rows: Entry[]; next: string | null }) => r.next,
 		queryFn: ({ pageParam }) =>
-			request<{ rows: Entry[]; next: string | null }>(
-				"items?" +
-					new URLSearchParams({
-						...(search ? {} : { kind }),
-						q,
-						...(pageParam ? { cursor: pageParam } : {}),
-					}),
-			),
+			request<{ rows: Entry[]; next: string | null }>("search", {
+				...(search ? {} : { kind }),
+				q,
+				...(pageParam ? { cursor: pageParam } : {}),
+			}),
 	});
 	const rows =
 		list.data?.pages
@@ -218,6 +217,7 @@ export default function Records(props: Props) {
 	);
 }
 function Editor({
+	path,
 	entry: r,
 	kind,
 	me,
@@ -234,12 +234,14 @@ function Editor({
 					.toISOString()
 					.slice(0, 16)
 			: "";
-	const [scope, visibility] = useState(r?.scope || "shared");
+	const [, , parent, inherited] = path.split("/");
+	const [scope, visibility] = useState(r?.scope || inherited || "shared");
 	if (["message", "briefing", "fact", "proposal"].includes(kind))
 		return (
 			<section>
 				<h1>{r?.title}</h1>
 				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
+				{kind === "message" && r && <Related r={r} t={t} />}
 				<p className="original">{r?.body}</p>
 				{r?.parentId && (
 					<a href={"#view/" + r.parentId}>{t("Source", "المصدر")}</a>
@@ -268,7 +270,7 @@ function Editor({
 				start: timestamp("start"),
 				end: timestamp("end"),
 				assignee: value("assignee") || null,
-				parentId: r?.parentId || null,
+				parentId: r?.parentId || parent || null,
 				version: r?.version || 0,
 			});
 			refresh();
@@ -291,6 +293,7 @@ function Editor({
 	}
 	return (
 		<section>
+			{r && kind === "document" && <Versions id={r.id} t={t} />}
 			<form
 				onSubmit={(e) => {
 					e.preventDefault();
@@ -319,7 +322,7 @@ function Editor({
 				<label>
 					{t("Visibility", "الخصوصية")}
 					<select
-						disabled={!!r}
+						disabled={!!r || !!parent}
 						value={scope}
 						onChange={(e) => visibility(e.target.value)}
 					>
@@ -411,6 +414,7 @@ function Editor({
 					</button>
 				</div>
 			</form>
+			{r && <Related r={r} t={t} />}
 		</section>
 	);
 }

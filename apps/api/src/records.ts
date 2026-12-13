@@ -62,7 +62,8 @@ export async function alert(
 				},
 			});
 }
-records.get("/items", async (req, res) => {
+import type { RequestHandler } from "express";
+const listItems: RequestHandler = async (req, res) => {
 	const u = actor(res);
 	const { kind, q, cursor, parent, from, to } = z
 		.object({
@@ -73,7 +74,7 @@ records.get("/items", async (req, res) => {
 			from: z.iso.datetime().optional(),
 			to: z.iso.datetime().optional(),
 		})
-		.parse(req.query);
+		.parse(req.method === "POST" ? req.body : req.query);
 	const search = normalize(q);
 	const where: Prisma.ItemWhereInput = {
 		...visible(u),
@@ -89,13 +90,22 @@ records.get("/items", async (req, res) => {
 		orderBy: [{ updated: "desc" }, { id: "desc" }],
 		take: 41,
 		...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-		omit: { search: true, digest: true, external: true, accountId: true },
+		omit: {
+			body: true,
+			meta: true,
+			search: true,
+			digest: true,
+			external: true,
+			accountId: true,
+		},
 	});
 	res.json({
-		rows: rows.slice(0, 40).map(({ body, meta, ...row }) => row),
+		rows: rows.slice(0, 40),
 		next: rows.length > 40 ? rows[39].id : null,
 	});
-});
+};
+records.get("/items", listItems);
+records.post("/search", listItems);
 records.get("/item/:id", async (req, res) => {
 	const row = await db.item.findFirst({
 		where: { ...visible(actor(res)), id: z.uuid().parse(req.params.id) },
