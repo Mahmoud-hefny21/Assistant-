@@ -59,6 +59,7 @@ export function validate(raw: unknown, s: Pick<Item, "id" | "body">) {
 	}
 	return data;
 }
+import { changes } from "./live.ts";
 export const ai = Router();
 const fixture = {
 	id: "00000000-0000-4000-8000-000000000001",
@@ -322,6 +323,10 @@ ai.post("/review/:id", async (req, res) => {
 		z.uuid().parse(req.params.id),
 		req.body,
 		z.uuid().parse(req.get("Idempotency-Key")),
+	);
+	changes.emit(
+		"changed",
+		req.body.action === "approved" ? undefined : actor(res).id,
 	);
 	res.json({ ok: true });
 });

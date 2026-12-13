@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
 	QueryClient,
@@ -49,6 +49,29 @@ const link = (s: string) => {
 };
 function App() {
 	const user = useQuery({ queryKey: ["me"], queryFn: () => request<Me>("me") });
+	const uid = user.data?.id;
+	useEffect(() => {
+		if (!uid) return;
+		let active = true;
+		let close = () => {};
+		import("socket.io-client").then(({ io }) => {
+			if (!active) return;
+			const socket = io({ transports: ["websocket"] });
+			socket
+				.on("changed", refresh)
+				.on("connect", refresh)
+				.on("disconnect", (reason) => {
+					if (reason === "io server disconnect") location.reload();
+				});
+			close = () => {
+				socket.close();
+			};
+		});
+		return () => {
+			active = false;
+			close();
+		};
+	}, [uid]);
 	const [lang, language] = useState(localStorage.lang);
 	const ar = (lang || user.data?.profile.language) === "ar";
 	const t: T = (a, b) => (ar ? b : a);

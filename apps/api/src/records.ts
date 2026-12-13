@@ -4,6 +4,7 @@ import { actor, ensure } from "./auth.ts";
 import { db } from "./db.ts";
 import type { User, Prisma, Item } from "./generated/client.ts";
 import { normalize, kinds } from "../../../packages/shared/records.ts";
+import { changes } from "./live.ts";
 export const records = Router();
 export function visible(u: User): Prisma.ItemWhereInput {
 	return {
@@ -91,7 +92,7 @@ records.get("/items", async (req, res) => {
 		omit: { search: true, digest: true, external: true, accountId: true },
 	});
 	res.json({
-		rows: rows.slice(0, 40),
+		rows: rows.slice(0, 40).map(({ body, meta, ...row }) => row),
 		next: rows.length > 40 ? rows[39].id : null,
 	});
 });
@@ -248,9 +249,12 @@ records.post("/items{/:id}", async (req, res) => {
 				request,
 			},
 		});
+		if (id && item.kind === "event")
+			await tx.alert.deleteMany({ where: { itemId: id, type: "24h" } });
 		await alert(tx, item, u.id);
 		return item.id;
 	});
+	changes.emit("changed", data.scope === "shared" ? undefined : u.id);
 	res.json({ id: result });
 });
 records.get("/alerts", async (_req, res) => {
