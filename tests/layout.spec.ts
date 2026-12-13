@@ -44,6 +44,27 @@ for (const role of ["admin", "owner"] as const)
 		page.on("pageerror", (e) => errors.push(e.message));
 		await page.goto("/");
 		await expect(page.getByText("Quick actions")).toBeVisible();
+		const preview = page.locator('a[href="#owner-preview"]');
+		if (role === "admin") {
+			await preview.click();
+			await expect(page.locator(".dashboard[inert]")).toBeVisible();
+			await expect(page.locator(".summary")).toContainText("Requests");
+			await expect(page.locator(".dashboard")).not.toContainText("Review");
+			await page.setViewportSize({ width: 320, height: 740 });
+			await page.locator(".bar button").click();
+			await expect(page.locator(".owner-preview")).toContainText(
+				"صاحبة الشركة",
+			);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBeLessThanOrEqual(320);
+			await page.locator(".bar button").click();
+			await page.locator('a[href="#owner-setup"]').click();
+			await expect(page.getByLabel("Authorized Google email")).toBeVisible();
+			await page.locator(".brand").click();
+		} else {
+			await expect(preview).toHaveCount(0);
+		}
 		await page.locator(".quick a").nth(1).click();
 		await page.getByLabel("Title").fill("Fixture • Contract review");
 		await page.getByRole("button", { name: "Save", exact: true }).click();

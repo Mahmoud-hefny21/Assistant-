@@ -5,17 +5,21 @@ import { useState } from "react";
 import { request, type Me, type T } from "./client";
 import type { Setup } from "../../../packages/shared/settings";
 export function Settings({
+	ownerSetup = false,
 	me,
 	t,
 	refresh,
 }: {
+	ownerSetup?: boolean;
 	me: Me;
 	t: T;
 	refresh: () => void;
 }) {
 	const [config, set] = useState(me.config);
 	const [own, change] = useState(me.profile);
-	const [step, go] = useState(me.config?.step ?? 6);
+	const [step, go] = useState(
+		ownerSetup && me.config ? 1 : (me.config?.step ?? 6),
+	);
 	const [message, report] = useState("");
 	const [busy, wait] = useState(false);
 	const sections = [
@@ -165,6 +169,14 @@ export function Settings({
 						)}
 						{lang(config.language, (language) => update({ language }))}
 					</>
+				)}
+				{step === 1 && config && (
+					<a href="#owner-preview" target="_blank" rel="noreferrer">
+						{t(
+							"Preview saved owner dashboard",
+							"معاينة صفحة صاحبة الشركة المحفوظة",
+						)}
+					</a>
 				)}
 				{step === 1 &&
 					config &&

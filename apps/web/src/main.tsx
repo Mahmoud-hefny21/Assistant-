@@ -139,7 +139,10 @@ function App() {
 				</section>
 			</div>
 		);
-	const admin = me.role === "admin";
+	const preview = me.role === "admin" && path === "owner-preview";
+	const ownerSetup = me.role === "admin" && path === "owner-setup";
+	const admin = me.role === "admin" && !preview;
+	const profile = preview ? me.config?.owner : me.profile;
 	const nav = [
 		["home", t("Home", "الرئيسية"), House],
 		["proposal", t("Review", "المراجعة"), ClipboardList],
@@ -158,7 +161,7 @@ function App() {
 			return (
 				<a
 					key={key}
-					aria-current={path === key ? "page" : undefined}
+					aria-current={(preview ? "home" : path) === key ? "page" : undefined}
 					title={label}
 					href={"#" + key}
 				>
@@ -169,7 +172,7 @@ function App() {
 		});
 	return (
 		<div className={compact ? "shell compact" : "shell"}>
-			<aside>
+			<aside inert={preview}>
 				<button
 					type="button"
 					aria-label={t("Navigation", "التنقل")}
@@ -183,31 +186,42 @@ function App() {
 			<div className="workspace">
 				<header>
 					<div className="bar">
-						<a href="#home" className="brand">
+						<a href="#home" className="brand" inert={preview}>
 							{me.logo ? <img alt="" src={me.logo} /> : <Building2 />}
 							<strong>
 								{me.company || t("Executive Assistant", "المساعد التنفيذي")}
 							</strong>
 						</a>
 						{toggle}
-						<a href="#search" aria-label={t("Search", "بحث")}>
+						<a href="#search" inert={preview} aria-label={t("Search", "بحث")}>
 							<Search />
 						</a>
-						<a href="#alerts" aria-label={t("Alerts", "تنبيهات")}>
+						<a
+							href="#alerts"
+							inert={preview}
+							aria-label={t("Alerts", "تنبيهات")}
+						>
 							<Bell />
 						</a>
-						<a href="#settings" aria-label={t("Settings", "الإعدادات")}>
-							{me.profile.photo ? (
-								<img alt="" src={me.profile.photo} />
+						<a
+							href="#settings"
+							inert={preview}
+							aria-label={t("Settings", "الإعدادات")}
+						>
+							{profile?.photo ? (
+								<img alt="" src={profile.photo} />
 							) : (
 								<UserCircle />
 							)}
 						</a>
 					</div>
-					{path === "home" && (
+					{(path === "home" || preview) && (
 						<div className="greeting">
 							<h1>
-								{t("Welcome,", "مرحبًا،")} {me.name}
+								{t("Welcome,", "مرحبًا،")}{" "}
+								{preview
+									? profile?.name || t("Owner", "صاحبة الشركة")
+									: me.name}
 							</h1>
 							<p>
 								{admin
@@ -219,11 +233,36 @@ function App() {
 				</header>
 				<main>
 					<Suspense fallback={<p>{t("Loading…", "تحميل…")}</p>}>
-						{path === "home" ? (
-							<Home t={t} me={me} />
-						) : path === "settings" ? (
+						{preview ? (
 							<>
-								<Settings t={t} me={me} refresh={refresh} />
+								<section className="owner-preview">
+									<h2>{t("Owner preview", "معاينة صفحة صاحبة الشركة")}</h2>
+									<p>
+										{t(
+											"Read-only layout. No account data is loaded into the cards.",
+											"معاينة فقط. البطاقات لا تعرض بيانات الحساب الفعلية.",
+										)}
+									</p>
+									<div className="row">
+										<a className="primary" href="#owner-setup">
+											{t("Owner settings", "إعدادات صاحبة الشركة")}
+										</a>
+										<a href="#home">{t("Back to admin", "العودة للإدارة")}</a>
+									</div>
+								</section>
+								<Dashboard t={t} admin={false} zone={me.timezone} />
+							</>
+						) : path === "home" ? (
+							<Home t={t} me={me} />
+						) : path === "settings" || ownerSetup ? (
+							<>
+								<Settings
+									key={path}
+									ownerSetup={ownerSetup}
+									t={t}
+									me={me}
+									refresh={refresh}
+								/>
 								<section className="row">
 									<button
 										type="button"
@@ -256,7 +295,9 @@ function App() {
 					</Suspense>
 				</main>
 			</div>
-			<nav>{links(admin ? [0, 1, 2, 3, 9] : [0, 2, 3, 4, 5])}</nav>
+			<nav inert={preview}>
+				{links(admin ? [0, 1, 2, 3, 9] : [0, 2, 3, 4, 5])}
+			</nav>
 		</div>
 	);
 }
@@ -302,7 +343,28 @@ function Home({ me, t }: { me: Me; t: T }) {
 				)}
 			</section>
 		);
-	const admin = me.role === "admin";
+	return <Dashboard t={t} admin={me.role === "admin"} zone={zone} data={d} />;
+}
+function Dashboard({
+	t,
+	admin,
+	zone,
+	data,
+}: {
+	t: T;
+	admin: boolean;
+	zone: string;
+	data?: HomeData;
+}) {
+	const d: HomeData = data ?? {
+		counts: {},
+		agenda: [],
+		tasks: [],
+		busy: [],
+		updates: [],
+		brief: null,
+		alerts: 0,
+	};
 	const time = (s: string) =>
 		new Date(s).toLocaleTimeString(t("en", "ar"), {
 			timeZone: zone,
@@ -349,13 +411,17 @@ function Home({ me, t }: { me: Me; t: T }) {
 		));
 	}
 	return (
-		<div className="dashboard">
+		<div
+			className="dashboard"
+			inert={!data}
+			style={data ? undefined : { marginTop: 0 }}
+		>
 			<section className="summary">
 				{summary.map(([k, l, I, n]) => (
 					<a key={k} href={"#" + k}>
 						<strong>
 							<I />
-							{(n || 0).toLocaleString(t("en", "ar"))}
+							{data ? (n || 0).toLocaleString(t("en", "ar")) : "—"}
 						</strong>
 						{l}
 					</a>
@@ -445,6 +511,13 @@ function Home({ me, t }: { me: Me; t: T }) {
 			</section>
 			{admin && (
 				<section>
+					<a className="line" href="#owner-preview">
+						<UserCircle />
+						<span>
+							{t("Preview owner dashboard", "معاينة صفحة صاحبة الشركة")}
+						</span>
+						<ChevronRight />
+					</a>
 					<a href="#settings">
 						{t("Manage company & connections", "إدارة الشركة والاتصالات")}{" "}
 						<ChevronRight />
