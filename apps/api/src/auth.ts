@@ -71,7 +71,10 @@ auth.get("/ready", async (_req, res) => {
 	await db.$queryRaw`SELECT 1`;
 	res.json({ ready: true });
 });
-const challenges = new Map<string, { nonce: string; until: number }>();
+const challenges = new Map<
+	string,
+	{ nonce: string; browser: string; until: number }
+>();
 function client() {
 	const {
 		GOOGLE_CLIENT_ID: id,
@@ -90,15 +93,21 @@ auth.use(
 		},
 	}),
 );
-auth.get("/login", (_req, res) => {
+auth.get("/login", (req, res) => {
 	const google = client();
 	for (const [k, v] of challenges)
 		if (v.until < Date.now()) challenges.delete(k);
 	ensure(challenges.size < 128, 429, "limit");
 	const state = token(),
 		nonce = token();
-	challenges.set(state, { nonce, until: Date.now() + 300000 });
-	res.cookie("__Host-login", state, { ...cookie, maxAge: 300000 });
+	const existing = read(req.headers.cookie, "__Host-login");
+	const browser = /^[a-f0-9]{64}$/.test(existing) ? existing : token();
+	challenges.set(state, {
+		nonce,
+		browser: hash(browser),
+		until: Date.now() + 300000,
+	});
+	res.cookie("__Host-login", browser, { ...cookie, maxAge: 300000 });
 	res.redirect(
 		google.generateAuthUrl({
 			scope: ["openid", "email"],
@@ -108,18 +117,9 @@ auth.get("/login", (_req, res) => {
 		}),
 	);
 });
-auth.get("/callback", async (req, res) => {
-	const state = read(req.headers.cookie, "__Host-login");
-	const c = challenges.get(state);
-	ensure(
-		state === req.query.state &&
-			c &&
-			c.until > Date.now() &&
-			typeof req.query.code === "string",
-	);
-	challenges.delete(state);
+async function verifiedLogin(code: string, nonce: string) {
 	const google = client();
-	const { tokens } = await google.getToken(req.query.code);
+	const { tokens } = await google.getToken(code);
 	ensure(tokens.id_token);
 	const p = (
 		await google.verifyIdToken({
@@ -127,8 +127,42 @@ auth.get("/callback", async (req, res) => {
 			audience: process.env.GOOGLE_CLIENT_ID,
 		})
 	).getPayload();
-	ensure(p && (p as TokenPayload & { nonce: string }).nonce === c.nonce);
-	const userId = await identify(p);
+	ensure(p && (p as TokenPayload & { nonce: string }).nonce === nonce);
+	return p;
+}
+auth.get("/callback", async (req, res) => {
+	const reject = (
+		reason: "expired" | "cancelled" | "account" | "verification",
+	) => {
+		if (!req.accepts("html")) throw new Failure(403, "denied");
+		res.redirect(303, "/?signin=" + reason);
+	};
+	const state = typeof req.query.state === "string" ? req.query.state : "";
+	const c = challenges.get(state);
+	if (
+		!c ||
+		c.until <= Date.now() ||
+		c.browser !== hash(read(req.headers.cookie, "__Host-login"))
+	)
+		return reject("expired");
+	challenges.delete(state);
+	if (req.query.error === "access_denied") return reject("cancelled");
+	if (req.query.error || typeof req.query.code !== "string")
+		return reject("verification");
+	let payload: TokenPayload;
+	try {
+		payload = await verifiedLogin(req.query.code, c.nonce);
+	} catch {
+		return reject("verification");
+	}
+	let userId: string;
+	try {
+		userId = await identify(payload);
+	} catch (error) {
+		if (error instanceof Failure && error.status === 403)
+			return reject("account");
+		throw error;
+	}
 	const key = token(),
 		maxAge = 8 * 3600000;
 	await db.$transaction([

@@ -34,6 +34,7 @@ import {
 import { request, type Me, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import "./style.css";
+import { SignInNotice } from "./SignInNotice";
 const Settings = lazy(() =>
 	import("./Settings").then((m) => ({ default: m.Settings })),
 );
@@ -118,6 +119,7 @@ function App() {
 				</header>
 				<section>
 					<h1>{t("Private workspace", "مساحة عمل خاصة")}</h1>
+					<SignInNotice t={t} />
 					<p>
 						{user.isPending
 							? t("Loading…", "تحميل…")

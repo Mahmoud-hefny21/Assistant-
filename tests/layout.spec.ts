@@ -3,6 +3,18 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { db } from "../apps/api/src/db.ts";
 import { hash } from "../apps/api/src/auth.ts";
+test("stale callback returns to a safe login page", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	await page.goto("/api/v1/callback?state=stale&code=fixture");
+	await expect(page).toHaveURL(/\/?\?signin=expired$/);
+	await expect(page.getByRole("alert")).toContainText("expired");
+	await expect(page.locator('a[href="/api/v1/login"]')).toBeVisible();
+	await page.locator(".login header button").click();
+	await expect(page.getByRole("alert")).toContainText("انتهت");
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth),
+	).toBeLessThanOrEqual(320);
+});
 for (const role of ["admin", "owner"] as const)
 	test(role + " workspace", async ({ page, context, baseURL }) => {
 		const user = await db.user.upsert({
