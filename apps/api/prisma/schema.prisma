@@ -1,0 +1,143 @@
+generator client {
+ provider = "prisma-client"
+ output = "../src/generated"
+}
+datasource db {
+ provider = "postgresql"
+}
+enum Role {
+ admin
+ owner
+}
+enum Kind {
+ event
+ task
+ request
+ contact
+ company
+ project
+ note
+ message
+ draft
+ document
+ proposal
+ briefing
+ fact
+}
+enum Scope {
+ shared
+ private
+ internal
+ confidential
+ review
+}
+model User {
+ id String @id @default(uuid()) @db.Uuid
+ email String @unique
+ subject String? @unique
+ role Role @unique
+ name String
+ profile Json @default("{}")
+ sessions Session[]
+ items Item[]
+ assigned Item[] @relation("assigned")
+ alerts Alert[]
+ accounts Account[]
+ audit Audit[]
+ created DateTime @default(now()) @db.Timestamptz
+ updated DateTime @updatedAt @db.Timestamptz
+}
+model Setup {
+ id Int @id @default(1)
+ data Json
+ version Int @default(1)
+}
+model Session {
+ hash String @id
+ userId String @db.Uuid
+ user User @relation(fields:[userId],references:[id])
+ expires DateTime @db.Timestamptz
+ @@index([expires])
+}
+model Item {
+ id String @id @default(uuid()) @db.Uuid
+ author String @db.Uuid
+ user User @relation(fields:[author],references:[id])
+ assignee String? @db.Uuid
+ assigned User? @relation("assigned",fields:[assignee],references:[id])
+ parentId String? @db.Uuid
+ parent Item? @relation("parent",fields:[parentId],references:[id])
+ children Item[] @relation("parent")
+ kind Kind
+ scope Scope
+ title String
+ body String
+ search String
+ state String @default("open")
+ priority Int @default(1)
+ start DateTime? @db.Timestamptz
+ end DateTime? @db.Timestamptz
+ zone String @default("Asia/Dubai")
+ meta Json @default("{}")
+ accountId String? @db.Uuid
+ account Account? @relation(fields:[accountId],references:[id])
+ external String?
+ digest String? @unique
+ sourceAt DateTime? @db.Timestamptz
+ version Int @default(1)
+ created DateTime @default(now()) @db.Timestamptz
+ updated DateTime @updatedAt @db.Timestamptz
+ alerts Alert[]
+ files Revision[]
+ @@unique([accountId,external])
+ @@index([kind,state,start])
+ @@index([assignee,state,start])
+ @@index([parentId,created,id])
+ @@index([updated,id])
+}
+model Revision {
+ id String @id @default(uuid()) @db.Uuid
+ itemId String @db.Uuid
+ item Item @relation(fields:[itemId],references:[id])
+ sha String
+ mime String
+ bytes Int
+ created DateTime @default(now()) @db.Timestamptz
+ @@unique([itemId,sha])
+}
+model Account {
+ id String @id @default(uuid()) @db.Uuid
+ userId String @db.Uuid
+ user User @relation(fields:[userId],references:[id])
+ provider String
+ address String
+ secret String
+ checkpoint String?
+ synced DateTime? @db.Timestamptz
+ status String
+ items Item[]
+ @@unique([userId,provider,address])
+}
+model Alert {
+ id String @id @default(uuid()) @db.Uuid
+ userId String @db.Uuid
+ user User @relation(fields:[userId],references:[id])
+ itemId String @db.Uuid
+ item Item @relation(fields:[itemId],references:[id])
+ version Int
+ type String
+ read Boolean @default(false)
+ created DateTime @default(now()) @db.Timestamptz
+ @@unique([userId,itemId,version,type])
+ @@index([userId,read])
+}
+model Audit {
+ id String @id @default(uuid()) @db.Uuid
+ userId String @db.Uuid
+ user User @relation(fields:[userId],references:[id])
+ action String
+ target String
+ request String
+ created DateTime @default(now()) @db.Timestamptz
+ @@unique([userId,request])
+}
