@@ -63,6 +63,7 @@ export async function alert(
 			});
 }
 import type { RequestHandler } from "express";
+import { nearName } from "../../../packages/shared/fuzzy.ts";
 const listItems: RequestHandler = async (req, res) => {
 	const u = actor(res);
 	const { kind, q, cursor, parent, from, to } = z
@@ -85,6 +86,15 @@ const listItems: RequestHandler = async (req, res) => {
 			: undefined,
 		start: from ? { gte: from, lt: to } : undefined,
 	};
+	if (cursor)
+		ensure(
+			await db.item.findFirst({
+				where: { ...visible(u), id: cursor },
+				select: { id: true },
+			}),
+			404,
+			"missing",
+		);
 	const rows = await db.item.findMany({
 		where,
 		orderBy: [{ updated: "desc" }, { id: "desc" }],
@@ -99,6 +109,29 @@ const listItems: RequestHandler = async (req, res) => {
 			accountId: true,
 		},
 	});
+	if (
+		!rows.length &&
+		!cursor &&
+		search.length >= 4 &&
+		(!kind || kind === "contact")
+	) {
+		const candidates = await db.item.findMany({
+			where: { ...where, kind: "contact", search: undefined },
+			orderBy: { updated: "desc" },
+			take: 200,
+			omit: {
+				body: true,
+				meta: true,
+				search: true,
+				digest: true,
+				external: true,
+				accountId: true,
+			},
+		});
+		rows.push(
+			...candidates.filter((c) => nearName(c.title, search)).slice(0, 40),
+		);
+	}
 	res.json({
 		rows: rows.slice(0, 40),
 		next: rows.length > 40 ? rows[39].id : null,
@@ -113,6 +146,39 @@ records.get("/item/:id", async (req, res) => {
 	});
 	ensure(row, 404, "missing");
 	res.json(row);
+});
+records.get("/agenda", async (req, res) => {
+	const u = actor(res);
+	const { from, to } = z
+		.object({ from: z.iso.datetime(), to: z.iso.datetime() })
+		.parse(req.query);
+	const span = Date.parse(to) - Date.parse(from);
+	ensure(span > 0 && span <= 32 * 86400000, 400, "invalid");
+	const range: Prisma.ItemWhereInput = {
+		kind: "event",
+		start: { lt: to },
+		end: { gt: from },
+		state: { not: "cancelled" },
+	};
+	const [events, busy] = await Promise.all([
+		db.item.findMany({
+			where: { ...visible(u), ...range },
+			orderBy: { start: "asc" },
+			select: { id: true, start: true, end: true, title: true, state: true },
+			take: 201,
+		}),
+		db.item.findMany({
+			where: { ...range, NOT: visible(u), state: "open" },
+			select: { start: true, end: true },
+			orderBy: { start: "asc" },
+			take: 201,
+		}),
+	]);
+	res.json({
+		events: events.slice(0, 200),
+		busy: busy.slice(0, 200),
+		limited: events.length > 200 || busy.length > 200,
+	});
 });
 records.get("/home", async (req, res) => {
 	const u = actor(res);

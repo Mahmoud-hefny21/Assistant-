@@ -56,6 +56,12 @@ for (const role of ["admin", "owner"] as const)
 		}
 		await page.setViewportSize({ width: 320, height: 750 });
 		await page.locator(".bar button").click();
+		await page.locator('nav a[href="#event"]').click();
+		await page.getByRole("button", { name: "Month", exact: true }).click();
+		await expect(page.locator("input[type=date]")).toBeVisible();
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320);
 		await page.locator(".bar a").last().click();
 		await expect(page.locator("form")).toBeVisible();
 		if (role === "admin") {

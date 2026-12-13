@@ -1,3 +1,4 @@
+import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
 import { Related } from "./Related";
 import { Analyze, Review } from "./Review";
@@ -56,7 +57,7 @@ export default function Records(props: Props) {
 	const list = useInfiniteQuery({
 		queryKey: ["list", kind, q],
 		initialPageParam: "",
-		enabled: !["view", "new", "alerts"].includes(page),
+		enabled: !["view", "new", "alerts", "event"].includes(page),
 		getNextPageParam: (r: { rows: Entry[]; next: string | null }) => r.next,
 		queryFn: ({ pageParam }) =>
 			request<{ rows: Entry[]; next: string | null }>("search", {
@@ -107,6 +108,7 @@ export default function Records(props: Props) {
 							: empty}
 			</section>
 		);
+	if (page === "event") return <Agenda t={t} zone={me.timezone} />;
 	if (page === "view")
 		return item.isPending ? (
 			loading

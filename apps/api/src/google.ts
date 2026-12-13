@@ -156,11 +156,17 @@ export async function ingestEvent(a: Account, u: User, e: GEvent) {
 		title,
 		body,
 		search: normalize(title + " " + body),
-		meta: { stamp: e.updated },
+		meta: { stamp: e.updated, syncedVersion: (old?.version || 0) + 1 },
 		sourceAt: e.updated,
 		state: e.status === "cancelled" ? "cancelled" : "open",
 	};
-	if (!start || !end || (old && old.version > 1 && old.state !== "conflict")) {
+	if (
+		!start ||
+		!end ||
+		(old &&
+			old.version !== (old.meta as { syncedVersion?: number }).syncedVersion &&
+			old.state !== "conflict")
+	) {
 		await db.item.upsert({
 			where,
 			create: {
@@ -192,6 +198,10 @@ export async function ingestEvent(a: Account, u: User, e: GEvent) {
 			throw err;
 		await save("conflict");
 	}
+	if (old)
+		await db.alert.deleteMany({
+			where: { itemId: old.id, type: "24h", version: { lte: old.version } },
+		});
 }
 async function sync(a: Account, u: User, client: OAuth2Client) {
 	const cp = JSON.parse(a.checkpoint || "{}") as {
