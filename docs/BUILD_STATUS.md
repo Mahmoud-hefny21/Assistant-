@@ -1,6 +1,6 @@
 # Build status
 
-**Under development. Production use is blocked.** Local checks use synthetic users and a disposable PostgreSQL instance. No real provider accounts, production secrets or hosted database have been configured. No deployment or user acceptance test has occurred.
+**Under development. Production use is blocked.** Local checks use synthetic users and a disposable PostgreSQL instance. The development server uses hosted Neon PostgreSQL. External messaging, AI and Google accounts still require configuration. No deployment or user acceptance test has occurred.
 
 | Phase | Implemented and exercised locally | Remaining release checks and work |
 |---|---|---|
@@ -36,3 +36,4 @@ The [admin guide](ADMIN.md), [operations guide](OPERATIONS.md) and [QA notes](QU
 - Final local run: npm run verify passed (Biome error-level lint, strict tsc, 14 Vitest cases across 12 files, Vite build). Five migrations applied twice. npm run e2e passed 2 Chrome workflows. 32 synthetic dashboard screenshots under docs/screenshots. Recurrence conflict rollback and report privacy assertions passed. Initial JS 87.26 kB gzip. Recurrence limited to 26 daily or weekly Dubai occurrences. Reports are bounded rolling windows.
 - Local port changed to 6666. Verified API liveness over HTTP (200), 14 tests, typecheck, lint and production build. Chrome blocks direct navigation to this port. See README for browser access.
 - Superseded port 6666 with 6670. Chrome loaded the login screen and /api/v1/live returned 200. Local readiness returned 500 and Google login returned 503 without deployment configuration. npm run verify passed all 14 tests and built the app.
+- Neon cutover verified with five migrations, TLS, application readiness and a completed reminder worker run. No local business records needed migration. Isolated local checks passed with 14 Vitest cases, two browser workflows and a production build. Docker Compose remains isolated on its own PostgreSQL instance.

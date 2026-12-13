@@ -42,10 +42,12 @@ export async function remind(now = new Date()) {
 }
 import { drain } from "./push.ts";
 export async function startJobs() {
-	const boss = new PgBoss({
-		connectionString: process.env.DATABASE_URL,
+	const connection = {
+		connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL,
+		enableChannelBinding: true,
 		max: 2,
-	});
+	};
+	const boss = new PgBoss(connection);
 	boss.on("error", () => console.error("Reminder worker error"));
 	await boss.start();
 	await boss.createQueue("reminders", { retryLimit: 3, retryBackoff: true });
