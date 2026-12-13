@@ -9,11 +9,12 @@ import { normalize } from "../../../packages/shared/records.ts";
 import type { Account, User, Prisma } from "./generated/client.ts";
 export const google = Router();
 const scopes = {
+	send: "https://www.googleapis.com/auth/gmail.send",
 	gmail: "https://www.googleapis.com/auth/gmail.readonly",
 	calendar: "https://www.googleapis.com/auth/calendar.readonly",
 };
-const provider = z.enum(["gmail", "calendar"]);
-function oauth() {
+const provider = z.enum(["gmail", "calendar", "send"]);
+export function oauth() {
 	const {
 		GOOGLE_CLIENT_ID: id,
 		GOOGLE_CLIENT_SECRET: secret,
@@ -36,7 +37,10 @@ const states = new Map<
 google.get("/google", async (_req, res) => {
 	res.json(
 		await db.account.findMany({
-			where: { userId: actor(res).id, provider: { in: ["gmail", "calendar"] } },
+			where: {
+				userId: actor(res).id,
+				provider: { in: ["gmail", "calendar", "send"] },
+			},
 			select: {
 				id: true,
 				provider: true,
@@ -315,7 +319,11 @@ google.post("/google/:id/:action", async (req, res) => {
 	const u = actor(res);
 	const id = z.uuid().parse(req.params.id);
 	const a = await db.account.findFirst({
-		where: { id, userId: u.id, provider: { in: ["gmail", "calendar"] } },
+		where: {
+			id,
+			userId: u.id,
+			provider: { in: ["gmail", "calendar", "send"] },
+		},
 	});
 	ensure(a && a.secret);
 	ensure(!running.has(id), 409, "busy");
@@ -334,7 +342,7 @@ google.post("/google/:id/:action", async (req, res) => {
 				data: { secret: "", status: "revoked" },
 			});
 		} else {
-			ensure(req.params.action === "sync");
+			ensure(req.params.action === "sync" && a.provider !== "send");
 			await db.account.update({
 				where: { id },
 				data: await sync(a, u, client),

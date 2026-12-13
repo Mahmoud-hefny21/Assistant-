@@ -60,6 +60,7 @@ model Session {
  @@index([expires])
 }
 model Item {
+ deliveries Delivery[]
  id String @id @default(uuid()) @db.Uuid
  author String @db.Uuid
  user User @relation(fields:[author],references:[id])
@@ -106,6 +107,7 @@ model Revision {
  @@unique([itemId,sha])
 }
 model Account {
+ deliveries Delivery[]
  id String @id @default(uuid()) @db.Uuid
  userId String @db.Uuid
  user User @relation(fields:[userId],references:[id])
@@ -151,3 +153,18 @@ model Analysis {
  @@index([created])
  @@index([digest])
 }
+model Delivery {
+ id String @id @default(uuid()) @db.Uuid
+ itemId String @db.Uuid
+ item Item @relation(fields:[itemId],references:[id])
+ accountId String @db.Uuid
+ account Account @relation(fields:[accountId],references:[id])
+ version Int
+ recipient String
+ state String
+ external String?
+ created DateTime @default(now()) @db.Timestamptz
+ updated DateTime @updatedAt @db.Timestamptz
+ @@unique([itemId,version])
+}
+

@@ -102,4 +102,5 @@ import { records } from "./records.ts";
 import { google } from "./google.ts";
 import { ai } from "./ai.ts";
 import { documents } from "./documents.ts";
-workspace.use(records, google, ai, documents);
+import { outbound } from "./send.ts";
+workspace.use(records, google, ai, documents, outbound);

@@ -1,3 +1,4 @@
+import { SendDraft } from "./SendDraft";
 import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
 import { Related } from "./Related";
@@ -416,6 +417,7 @@ function Editor({
 					</button>
 				</div>
 			</form>
+			{r && kind === "draft" && r.state === "open" && <SendDraft r={r} t={t} />}
 			{r && <Related r={r} t={t} />}
 		</section>
 	);

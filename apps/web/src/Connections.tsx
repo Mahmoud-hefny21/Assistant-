@@ -46,14 +46,19 @@ export function Connections({ t }: { t: T }) {
 					"استيراد للقراءة فقط. المحتوى المستورد متاح لك وحدك.",
 				)}
 			</p>
-			{["gmail", "calendar"].map((k) => (
+			{["gmail", "calendar", "send"].map((k) => (
 				<div key={k}>
 					<button
 						type="button"
 						disabled={busy}
 						onClick={() => act("connect", k)}
 					>
-						{t("Connect", "ربط")} {k === "gmail" ? "Gmail" : "Google Calendar"}
+						{t("Connect", "ربط")}{" "}
+						{k === "gmail"
+							? "Gmail"
+							: k === "send"
+								? t("Gmail sending", "إرسال جيميل")
+								: "Google Calendar"}
 					</button>
 					{q.data
 						?.filter((a) => a.provider === k)
@@ -65,6 +70,7 @@ export function Connections({ t }: { t: T }) {
 									<div className="row">
 										<button
 											type="button"
+											hidden={k === "send"}
 											disabled={busy}
 											onClick={() => act(a.id + "/sync", k)}
 										>
