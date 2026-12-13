@@ -1,3 +1,421 @@
-import { createRoot } from 'react-dom/client'
-import './style.css'
-createRoot(document.getElementById('root')!).render(<main><h1>Executive Assistant</h1><p>Private workspace</p><a href="/api/v1/login">Sign in with Google</a></main>)
+﻿import { useState, useEffect, lazy, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import {
+	QueryClient,
+	QueryClientProvider,
+	useQuery,
+} from "@tanstack/react-query";
+import {
+	Building2,
+	Search,
+	Bell,
+	UserCircle,
+	CalendarDays,
+	CheckCircle2,
+	Mail,
+	ClipboardList,
+	Sparkles,
+	House,
+	Plus,
+	Send,
+	UserPlus,
+	FolderPlus,
+	CalendarPlus,
+	Menu,
+	ChevronRight,
+	Moon,
+	LogOut,
+	LayoutGrid,
+	Settings2,
+	Inbox,
+	Files,
+	CheckSquare,
+} from "lucide-react";
+import { request, type Me, type T } from "./client";
+import type { Entry } from "../../../packages/shared/records";
+import "./style.css";
+const Settings = lazy(() =>
+	import("./Settings").then((m) => ({ default: m.Settings })),
+);
+const Records = lazy(() => import("./Records"));
+const cache = new QueryClient({
+	defaultOptions: { queries: { retry: false, staleTime: 15000 } },
+});
+const refresh = () => {
+	void cache.invalidateQueries();
+};
+const link = (s: string) => {
+	location.hash = s;
+};
+function App() {
+	const user = useQuery({ queryKey: ["me"], queryFn: () => request<Me>("me") });
+	const [lang, language] = useState(localStorage.lang);
+	const ar = (lang || user.data?.profile.language) === "ar";
+	const t: T = (a, b) => (ar ? b : a);
+	const [path, route] = useState(location.hash.slice(1) || "home");
+	const [compact, collapse] = useState(false);
+	useEffect(() => {
+		document.documentElement.lang = ar ? "ar" : "en";
+		document.documentElement.dir = ar ? "rtl" : "ltr";
+	}, [ar]);
+	useEffect(() => {
+		const go = () => {
+			route(location.hash.slice(1) || "home");
+			window.scrollTo(0, 0);
+		};
+		window.addEventListener("hashchange", go);
+		return () => window.removeEventListener("hashchange", go);
+	}, []);
+	const toggle = (
+		<button
+			type="button"
+			onClick={() => {
+				localStorage.lang = ar ? "en" : "ar";
+				language(localStorage.lang);
+			}}
+		>
+			{ar ? "EN" : "عربي"}
+		</button>
+	);
+	const me = user.data;
+	if (!me || user.error)
+		return (
+			<div className="login">
+				<header>
+					<Building2 /> Executive Assistant {toggle}
+				</header>
+				<section>
+					<h1>{t("Private workspace", "مساحة عمل خاصة")}</h1>
+					<p>
+						{user.isPending
+							? t("Loading…", "تحميل…")
+							: user.error?.message === "login"
+								? t(
+										"Use the Google account authorized by your company.",
+										"استخدم حساب جوجل المعتمد من شركتك.",
+									)
+								: t(
+										"Service unavailable. Please retry.",
+										"الخدمة غير متاحة. حاول مجددًا.",
+									)}
+					</p>
+					<a className="primary" href="/api/v1/login">
+						{t("Sign in with Google", "تسجيل الدخول مع جوجل")}
+					</a>
+				</section>
+			</div>
+		);
+	const admin = me.role === "admin";
+	const nav = [
+		["home", t("Home", "الرئيسية"), House],
+		["proposal", t("Review", "المراجعة"), ClipboardList],
+		["event", t("Calendar", "التقويم"), CalendarDays],
+		["task", t("Tasks", "المهام"), CheckSquare],
+		["message", t("Messages", "الرسائل"), Inbox],
+		["assistant", t("Assistant", "المساعد"), Sparkles],
+		["hub", t("Business hub", "الأعمال"), LayoutGrid],
+		["request", t("Requests", "الطلبات"), Files],
+		["settings", t("Settings", "الإعدادات"), Settings2],
+		["more", t("More", "المزيد"), Menu],
+	] as const;
+	const links = (ids: number[]) =>
+		ids.map((i) => {
+			const [key, label, Icon] = nav[i];
+			return (
+				<a
+					key={key}
+					aria-current={path === key ? "page" : undefined}
+					title={label}
+					href={"#" + key}
+				>
+					<Icon />
+					<span>{label}</span>
+				</a>
+			);
+		});
+	return (
+		<div className={compact ? "shell compact" : "shell"}>
+			<aside>
+				<button
+					type="button"
+					aria-label={t("Navigation", "التنقل")}
+					onClick={() => collapse(!compact)}
+				>
+					<Menu />
+					<span>{t("Workspace", "مساحة العمل")}</span>
+				</button>
+				{links(admin ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 2, 3, 4, 5, 6, 7, 8])}
+			</aside>
+			<div className="workspace">
+				<header>
+					<div className="bar">
+						<a href="#home" className="brand">
+							{me.logo ? <img alt="" src={me.logo} /> : <Building2 />}
+							<strong>
+								{me.company || t("Executive Assistant", "المساعد التنفيذي")}
+							</strong>
+						</a>
+						{toggle}
+						<a href="#search" aria-label={t("Search", "بحث")}>
+							<Search />
+						</a>
+						<a href="#alerts" aria-label={t("Alerts", "تنبيهات")}>
+							<Bell />
+						</a>
+						<a href="#settings" aria-label={t("Settings", "الإعدادات")}>
+							{me.profile.photo ? (
+								<img alt="" src={me.profile.photo} />
+							) : (
+								<UserCircle />
+							)}
+						</a>
+					</div>
+					{path === "home" && (
+						<div className="greeting">
+							<h1>
+								{t("Welcome,", "مرحبًا،")} {me.name}
+							</h1>
+							<p>
+								{admin
+									? t("Your action center", "مركز الإجراءات")
+									: t("Your executive briefing", "موجزك التنفيذي")}
+							</p>
+						</div>
+					)}
+				</header>
+				<main>
+					<Suspense fallback={<p>{t("Loading…", "تحميل…")}</p>}>
+						{path === "home" ? (
+							<Home t={t} me={me} />
+						) : path === "settings" ? (
+							<>
+								<Settings t={t} me={me} refresh={refresh} />
+								<section className="row">
+									<button
+										type="button"
+										onClick={() =>
+											document.documentElement.classList.toggle("dark")
+										}
+									>
+										<Moon />
+										{t("Theme", "المظهر")}
+									</button>
+									<button
+										type="button"
+										onClick={async () => {
+											await request("logout", {});
+											cache.clear();
+											location.replace("/");
+										}}
+									>
+										<LogOut />
+										{t("Sign out", "خروج")}
+									</button>
+								</section>
+							</>
+						) : path === "more" ? (
+							<section className="more">{links([4, 5, 6, 7, 8])}</section>
+						) : (
+							<Records key={path} path={path} t={t} me={me} refresh={refresh} />
+						)}
+					</Suspense>
+				</main>
+			</div>
+			<nav>{links(admin ? [0, 1, 2, 3, 9] : [0, 2, 3, 4, 5])}</nav>
+		</div>
+	);
+}
+type HomeData = {
+	counts: Record<string, number>;
+	agenda: Entry[];
+	tasks: Entry[];
+	busy: { start: string; end: string }[];
+	updates: Entry[];
+	brief: Entry | null;
+	alerts: number;
+};
+function Home({ me, t }: { me: Me; t: T }) {
+	const zone = me.timezone;
+	const now = new Date();
+	const date = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(now);
+	const local = new Date(now.toLocaleString("en-US", { timeZone: zone }));
+	const utc = new Date(now.toLocaleString("en-US", { timeZone: "UTC" }));
+	const start = Date.parse(date) + utc.getTime() - local.getTime();
+	const {
+		data: d,
+		isPending,
+		refetch,
+	} = useQuery({
+		queryKey: ["home", date, zone],
+		queryFn: () =>
+			request<HomeData>(
+				"home?from=" +
+					new Date(start).toISOString() +
+					"&to=" +
+					new Date(start + 86400000).toISOString(),
+			),
+	});
+	if (!d)
+		return (
+			<section>
+				{isPending ? (
+					t("Loading…", "تحميل…")
+				) : (
+					<button type="button" onClick={() => refetch()}>
+						{t("Retry", "إعادة المحاولة")}
+					</button>
+				)}
+			</section>
+		);
+	const admin = me.role === "admin";
+	const time = (s: string) =>
+		new Date(s).toLocaleTimeString(t("en", "ar"), {
+			timeZone: zone,
+			hour: "numeric",
+			minute: "2-digit",
+		});
+	const summary = [
+		["event", t("Meetings", "اجتماعات"), CalendarDays, d.agenda.length],
+		["task", t("Tasks", "المهام"), CheckCircle2, d.counts.task],
+		["alerts", t("Updates", "تحديثات"), Mail, d.alerts],
+		admin
+			? ([
+					"proposal",
+					t("Review", "مراجعة"),
+					ClipboardList,
+					d.counts.proposal,
+				] as const)
+			: ([
+					"request",
+					t("Requests", "طلبات"),
+					ClipboardList,
+					d.counts.request,
+				] as const),
+	] as const;
+	const quick = [
+		["event", t("Add meeting", "اجتماع جديد"), CalendarPlus],
+		["task", t("New task", "مهمة جديدة"), Plus],
+		["contact", t("Add contact", "جهة اتصال"), UserPlus],
+		["project", t("New project", "مشروع جديد"), FolderPlus],
+	] as const;
+	function list(rows: Entry[]) {
+		return rows.slice(0, 4).map((r) => (
+			<a className="line" key={r.id} href={"#view/" + r.id}>
+				{r.kind === "event" && r.start ? (
+					<b>{time(r.start)}</b>
+				) : r.kind === "task" ? (
+					<CheckSquare />
+				) : (
+					<Mail />
+				)}
+				<span>{r.title}</span>
+				<ChevronRight />
+			</a>
+		));
+	}
+	return (
+		<div className="dashboard">
+			<section className="summary">
+				{summary.map(([k, l, I, n]) => (
+					<a key={k} href={"#" + k}>
+						<strong>
+							<I />
+							{(n || 0).toLocaleString(t("en", "ar"))}
+						</strong>
+						{l}
+					</a>
+				))}
+			</section>
+			<section className="brief">
+				<a
+					href={
+						d.brief ? "#view/" + d.brief.id : admin ? "#proposal" : "#briefing"
+					}
+				>
+					<Sparkles />
+					<div>
+						<h2>{t("Today's briefing", "موجز اليوم")}</h2>
+						<p>
+							{d.brief?.body ||
+								t("No approved briefing yet.", "لا يوجد موجز معتمد بعد.")}
+						</p>
+					</div>
+					<ChevronRight />
+				</a>
+			</section>
+			<div className="pair">
+				<section>
+					<h2>
+						<CalendarDays />
+						{t("Today’s meetings", "اجتماعات اليوم")}
+					</h2>
+					{list(d.agenda)}
+					{d.busy.map((b) => (
+						<p key={b.start}>
+							{time(b.start)} – {time(b.end)} · {t("Busy", "مشغول")}
+						</p>
+					))}
+					{!d.agenda.length && !d.busy.length && (
+						<p>{t("No meetings today", "لا اجتماعات اليوم")}</p>
+					)}
+					<a className="add" href="#new/event">
+						<Plus />
+						{t("Meeting", "اجتماع")}
+					</a>
+				</section>
+				<section>
+					<h2>
+						<CheckCircle2 />
+						{t("Pending tasks", "المهام المعلقة")}
+					</h2>
+					{list(d.tasks)}
+					{!d.tasks.length && <p>{t("All caught up", "لا مهام معلقة")}</p>}
+					<a className="add" href="#new/task">
+						<Plus />
+						{t("Task", "مهمة")}
+					</a>
+				</section>
+			</div>
+			<section>
+				<h2>
+					<Mail />
+					{t("Important updates", "أهم التحديثات")}
+				</h2>
+				{list(d.updates)}
+				{!d.updates.length && <p>{t("No new updates", "لا تحديثات جديدة")}</p>}
+			</section>
+			<section>
+				<h2>{t("Quick actions", "إجراءات سريعة")}</h2>
+				<div className="quick">
+					{quick.map(([k, l, I]) => (
+						<a key={k} href={"#new/" + k}>
+							<I />
+							{l}
+						</a>
+					))}
+				</div>
+			</section>
+			<section className="ask">
+				<a href="#assistant">
+					<Sparkles />
+					{t("Ask your AI assistant…", "اسأل مساعدك…")}
+					<Send />
+				</a>
+			</section>
+			{admin && (
+				<section>
+					<a href="#settings">
+						{t("Manage company & connections", "إدارة الشركة والاتصالات")}{" "}
+						<ChevronRight />
+					</a>
+				</section>
+			)}
+		</div>
+	);
+}
+createRoot(document.getElementById("root")!).render(
+	<QueryClientProvider client={cache}>
+		<App />
+	</QueryClientProvider>,
+);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

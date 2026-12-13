@@ -1,0 +1,410 @@
+import { useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Plus, ChevronRight, Lock } from "lucide-react";
+import { request, type Me, type T } from "./client";
+import type { Entry, Kind } from "../../../packages/shared/records";
+type Props = { me: Me; t: T; path: string; refresh: () => void };
+export default function Records(props: Props) {
+	const { path, t, me, refresh } = props;
+	const [page, id] = path.split("/");
+	const [q, set] = useState("");
+	const [filter, filterBy] = useState("");
+	const hub = [
+		"contact",
+		"company",
+		"project",
+		"document",
+		"note",
+		"fact",
+		"briefing",
+	];
+	const kind = (
+		page === "hub" ? "contact" : page === "new" ? id : page
+	) as Kind;
+	const labels = {
+		event: t("Calendar", "التقويم"),
+		task: t("Tasks", "المهام"),
+		request: t("Requests", "الطلبات"),
+		contact: t("Contacts", "جهات الاتصال"),
+		company: t("Companies", "الشركات"),
+		project: t("Projects", "المشروعات"),
+		document: t("Documents", "الوثائق"),
+		note: t("Notes", "الملاحظات"),
+		message: t("Messages", "الرسائل"),
+		draft: t("Drafts", "المسودات"),
+		proposal: t("AI review", "المراجعة"),
+		briefing: t("Briefings", "الموجزات"),
+		fact: t("Memory", "الذاكرة"),
+	};
+	const search = ["search", "assistant"].includes(page);
+	const item = useQuery({
+		queryKey: ["item", id],
+		enabled: page === "view",
+		queryFn: () => request<Entry>("item/" + id),
+	});
+	const alerts = useQuery({
+		queryKey: ["alerts"],
+		enabled: page === "alerts",
+		queryFn: () =>
+			request<
+				{ id: string; itemId: string; read: boolean; item: { title: string } }[]
+			>("alerts"),
+	});
+	const list = useInfiniteQuery({
+		queryKey: ["list", kind, q],
+		initialPageParam: "",
+		enabled: !["view", "new", "alerts"].includes(page),
+		getNextPageParam: (r: { rows: Entry[]; next: string | null }) => r.next,
+		queryFn: ({ pageParam }) =>
+			request<{ rows: Entry[]; next: string | null }>(
+				"items?" +
+					new URLSearchParams({
+						...(search ? {} : { kind }),
+						q,
+						...(pageParam ? { cursor: pageParam } : {}),
+					}),
+			),
+	});
+	const rows =
+		list.data?.pages
+			.flatMap((p) => p.rows)
+			.filter(
+				(r) =>
+					!filter ||
+					(filter === "mine" ? r.assignee === me.id : r.state === filter),
+			) || [];
+	const empty = <p>{t("Nothing here yet", "لا توجد عناصر")}</p>;
+	const loading = <p>{t("Loading…", "تحميل…")}</p>;
+	const error = (
+		<p role="alert">
+			{t("Unavailable or access denied", "غير متاح أو غير مصرح")}
+		</p>
+	);
+	if (page === "alerts")
+		return (
+			<section>
+				<h1>{t("Notifications", "الإشعارات")}</h1>
+				{alerts.isPending
+					? loading
+					: alerts.error
+						? error
+						: alerts.data?.length
+							? alerts.data.map((a) => (
+									<button
+										key={a.id}
+										type="button"
+										className="line"
+										onClick={async () => {
+											await request("alerts/" + a.id, {});
+											refresh();
+											location.hash = "view/" + a.itemId;
+										}}
+									>
+										{!a.read && "● "}
+										{a.item.title}
+									</button>
+								))
+							: empty}
+			</section>
+		);
+	if (page === "view")
+		return item.isPending ? (
+			loading
+		) : item.error ? (
+			error
+		) : (
+			<Editor {...props} kind={item.data.kind} entry={item.data} />
+		);
+	if (page === "new") return <Editor {...props} kind={kind} />;
+	return (
+		<section>
+			<div className="row">
+				<h1>
+					{search
+						? page === "assistant"
+							? t("Assistant", "المساعد")
+							: t("Search", "بحث")
+						: labels[kind]}
+				</h1>
+				{!search &&
+					!["proposal", "fact", "briefing", "message"].includes(kind) && (
+						<a className="primary" href={"#new/" + kind}>
+							<Plus />
+							{t("Add", "إضافة")}
+						</a>
+					)}
+			</div>
+			{hub.includes(kind) && (
+				<div className="tabs">
+					{hub.map((k) => (
+						<a
+							key={k}
+							aria-current={k === kind ? "page" : undefined}
+							href={"#" + k}
+						>
+							{labels[k as Kind]}
+						</a>
+					))}
+				</div>
+			)}
+			{["message", "draft"].includes(kind) && (
+				<div className="tabs">
+					<a href="#message">{labels.message}</a>
+					<a href="#draft">{labels.draft}</a>
+				</div>
+			)}
+			{page === "assistant" && (
+				<p>
+					{t(
+						"Gemini is paused. Search authorized sources locally.",
+						"جيميني متوقف. ابحث محليًا في المصادر المصرح بها.",
+					)}
+				</p>
+			)}
+			<input
+				type="search"
+				aria-label={t("Search", "بحث")}
+				placeholder={t("Search…", "بحث…")}
+				value={q}
+				onChange={(e) => set(e.target.value)}
+			/>
+			{["task", "request"].includes(kind) && (
+				<div className="tabs">
+					{[
+						["", t("All", "الكل")],
+						["mine", t("Assigned to me", "مسندة إلي")],
+						["completed", t("Completed", "مكتملة")],
+					].map(([key, label]) => (
+						<button
+							key={key}
+							type="button"
+							aria-pressed={filter === key}
+							onClick={() => filterBy(key)}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+			)}
+			{list.isPending
+				? loading
+				: list.error
+					? error
+					: rows.length
+						? rows.map((r) => (
+								<a className="line" href={"#view/" + r.id} key={r.id}>
+									{r.scope !== "shared" && <Lock />}
+									<span>
+										{r.title}
+										<small>
+											{labels[r.kind]} · {r.state}{" "}
+											{r.start &&
+												new Date(r.start).toLocaleString(t("en", "ar"), {
+													timeZone: me.timezone,
+												})}
+										</small>
+									</span>
+									<ChevronRight />
+								</a>
+							))
+						: empty}
+			{list.hasNextPage && (
+				<button type="button" onClick={() => list.fetchNextPage()}>
+					{t("More", "المزيد")}
+				</button>
+			)}
+		</section>
+	);
+}
+function Editor({
+	entry: r,
+	kind,
+	me,
+	t,
+	refresh,
+}: Props & { entry?: Entry; kind: Kind }) {
+	const [msg, report] = useState("");
+	const [busy, wait] = useState(false);
+	const event = kind === "event",
+		task = kind === "task" || kind === "request";
+	const date = (s: string | null | undefined) =>
+		s
+			? new Date(+new Date(s) - new Date(s).getTimezoneOffset() * 60000)
+					.toISOString()
+					.slice(0, 16)
+			: "";
+	const [scope, visibility] = useState(r?.scope || "shared");
+	if (["message", "briefing", "fact", "proposal"].includes(kind))
+		return (
+			<section>
+				<h1>{r?.title}</h1>
+				<p className="original">{r?.body}</p>
+				{r?.parentId && (
+					<a href={"#view/" + r.parentId}>{t("Source", "المصدر")}</a>
+				)}
+			</section>
+		);
+	async function save(form: HTMLFormElement) {
+		const f = new FormData(form);
+		const value = (s: string) => String(f.get(s) || "");
+		const timestamp = (s: string) =>
+			value(s) ? new Date(value(s)).toISOString() : null;
+		if (
+			value("state") === "cancelled" &&
+			!confirm(t("Confirm cancellation?", "تأكيد الإلغاء؟"))
+		)
+			return;
+		wait(true);
+		try {
+			await request("items" + (r ? "/" + r.id : ""), {
+				kind,
+				title: value("title"),
+				body: value("body"),
+				scope,
+				state: value("state") || "open",
+				priority: Number(value("priority") || 1),
+				start: timestamp("start"),
+				end: timestamp("end"),
+				assignee: value("assignee") || null,
+				parentId: r?.parentId || null,
+				version: r?.version || 0,
+			});
+			refresh();
+			location.hash = kind;
+		} catch (e) {
+			report(
+				(e as Error).message === "conflict"
+					? t(
+							"Time overlap or newer revision. Check the calendar and reload.",
+							"تعارض موعد أو إصدار أحدث. راجع التقويم وأعد التحميل.",
+						)
+					: t(
+							"Could not save. Check your input.",
+							"تعذر الحفظ. راجع البيانات.",
+						),
+			);
+		} finally {
+			wait(false);
+		}
+	}
+	return (
+		<section>
+			<form
+				onSubmit={(e) => {
+					e.preventDefault();
+					save(e.currentTarget);
+				}}
+			>
+				<h1>{r ? t("Details", "التفاصيل") : t("New entry", "إضافة جديدة")}</h1>
+				<label>
+					{t("Title", "العنوان")}
+					<input
+						required
+						name="title"
+						maxLength={180}
+						defaultValue={r?.title}
+					/>
+				</label>
+				<label>
+					{t("Notes", "ملاحظات")}
+					<textarea
+						rows={5}
+						name="body"
+						maxLength={20000}
+						defaultValue={r?.body}
+					/>
+				</label>
+				<label>
+					{t("Visibility", "الخصوصية")}
+					<select
+						disabled={!!r}
+						value={scope}
+						onChange={(e) => visibility(e.target.value)}
+					>
+						<option value="shared">{t("Shared", "مشترك")}</option>
+						<option value={me.role === "admin" ? "internal" : "private"}>
+							{t("Only me", "أنا فقط")}
+						</option>
+					</select>
+				</label>
+				{(event || task || kind === "document") && (
+					<label>
+						{event ? t("Start", "البداية") : t("Due date", "الاستحقاق")} ·{" "}
+						{Intl.DateTimeFormat().resolvedOptions().timeZone}
+						<input
+							type="datetime-local"
+							name="start"
+							required={event}
+							defaultValue={date(r?.start)}
+						/>
+					</label>
+				)}
+				{event && (
+					<label>
+						{t("End", "النهاية")}
+						<input
+							type="datetime-local"
+							name="end"
+							required
+							defaultValue={date(r?.end)}
+						/>
+					</label>
+				)}
+				{task && (
+					<>
+						<label>
+							{t("Assign to", "إسناد إلى")}
+							<select name="assignee" defaultValue={r?.assignee || ""}>
+								<option value="">—</option>
+								{me.people
+									.filter((u) => scope === "shared" || u.id === me.id)
+									.map((u) => (
+										<option key={u.id} value={u.id}>
+											{u.name}
+										</option>
+									))}
+							</select>
+						</label>
+						<label>
+							{t("Priority", "الأولوية")}
+							<select name="priority" defaultValue={r?.priority ?? 1}>
+								{[
+									t("Low", "منخفضة"),
+									t("Normal", "عادية"),
+									t("High", "عالية"),
+									t("Urgent", "عاجلة"),
+								].map((p, i) => (
+									<option key={p} value={i}>
+										{p}
+									</option>
+								))}
+							</select>
+						</label>
+					</>
+				)}
+				<label>
+					{t("Status", "الحالة")}
+					<select name="state" defaultValue={r?.state}>
+						{[
+							"open",
+							...(task ? ["in_progress", "blocked", "completed"] : []),
+							...(kind === "request" ? ["accepted", "declined"] : []),
+							"cancelled",
+						].map((s) => (
+							<option key={s} value={s}>
+								{s.replace("_", " ")}
+							</option>
+						))}
+					</select>
+				</label>
+				<p role="alert">{msg}</p>
+				<div className="row">
+					<a href={"#" + kind}>{t("Back", "رجوع")}</a>
+					<button type="submit" className="primary" disabled={busy}>
+						{t("Save", "حفظ")}
+					</button>
+				</div>
+			</form>
+		</section>
+	);
+}

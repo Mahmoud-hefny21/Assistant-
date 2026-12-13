@@ -1,1 +1,1 @@
-export const api='/api/v1'
+export const api = "/api/v1";

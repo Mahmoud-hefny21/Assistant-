@@ -1,0 +1,273 @@
+import { Router } from "express";
+import { z } from "zod";
+import { actor, ensure } from "./auth.ts";
+import { db } from "./db.ts";
+import type { User, Prisma, Item } from "./generated/client.ts";
+import { normalize, kinds } from "../../../packages/shared/records.ts";
+export const records = Router();
+export function visible(u: User): Prisma.ItemWhereInput {
+	return {
+		OR: [
+			{ scope: "shared" },
+			{ scope: u.role === "owner" ? "private" : "internal", author: u.id },
+			{ scope: "confidential", author: u.id },
+			...(u.role === "admin" ? [{ scope: "review" as const }] : []),
+		],
+	};
+}
+const date = z.iso.datetime().nullable();
+const schema = z
+	.object({
+		kind: z.enum(kinds),
+		title: z.string().trim().min(1).max(180),
+		body: z.string().max(20000),
+		scope: z.enum(["shared", "private", "internal", "confidential"]),
+		state: z.enum([
+			"open",
+			"in_progress",
+			"blocked",
+			"completed",
+			"cancelled",
+			"accepted",
+			"declined",
+		]),
+		priority: z.number().int().min(0).max(3),
+		start: date,
+		end: date,
+		assignee: z.uuid().nullable(),
+		parentId: z.uuid().nullable(),
+		version: z.number().int().nonnegative(),
+	})
+	.strict();
+export async function alert(
+	tx: Prisma.TransactionClient,
+	item: Item,
+	by: string,
+) {
+	const targets = await tx.user.findMany({ where: { id: { not: by } } });
+	for (const u of targets)
+		if (
+			await tx.item.findFirst({
+				where: { ...visible(u), id: item.id },
+				select: { id: true },
+			})
+		)
+			await tx.alert.create({
+				data: {
+					itemId: item.id,
+					userId: u.id,
+					version: item.version,
+					type: "change",
+				},
+			});
+}
+records.get("/items", async (req, res) => {
+	const u = actor(res);
+	const { kind, q, cursor, parent, from, to } = z
+		.object({
+			kind: z.enum(kinds).optional(),
+			q: z.string().max(150).default(""),
+			cursor: z.uuid().optional(),
+			parent: z.uuid().optional(),
+			from: z.iso.datetime().optional(),
+			to: z.iso.datetime().optional(),
+		})
+		.parse(req.query);
+	const search = normalize(q);
+	const where: Prisma.ItemWhereInput = {
+		...visible(u),
+		kind,
+		parentId: parent,
+		search: search
+			? { contains: search.replace(/[\\%_]/g, "\\$&") }
+			: undefined,
+		start: from ? { gte: from, lt: to } : undefined,
+	};
+	const rows = await db.item.findMany({
+		where,
+		orderBy: [{ updated: "desc" }, { id: "desc" }],
+		take: 41,
+		...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+		omit: { search: true, digest: true, external: true, accountId: true },
+	});
+	res.json({
+		rows: rows.slice(0, 40),
+		next: rows.length > 40 ? rows[39].id : null,
+	});
+});
+records.get("/item/:id", async (req, res) => {
+	const row = await db.item.findFirst({
+		where: { ...visible(actor(res)), id: z.uuid().parse(req.params.id) },
+		omit: { search: true, digest: true, external: true, accountId: true },
+	});
+	ensure(row, 404, "missing");
+	res.json(row);
+});
+records.get("/home", async (req, res) => {
+	const u = actor(res);
+	const { from, to } = z
+		.object({ from: z.iso.datetime(), to: z.iso.datetime() })
+		.parse(req.query);
+	ensure(+new Date(to) - +new Date(from) <= 90000000, 400, "invalid");
+	const open = {
+		...visible(u),
+		state: {
+			notIn: [
+				"completed",
+				"declined",
+				"cancelled",
+				"rejected",
+				"approved",
+				"snoozed",
+			],
+		},
+	};
+	const events: Prisma.ItemWhereInput = {
+		kind: "event",
+		state: { not: "cancelled" },
+		start: { lt: to },
+		end: { gt: from },
+	};
+	const fields = {
+		id: true,
+		title: true,
+		start: true,
+		kind: true,
+		priority: true,
+		state: true,
+	};
+	const [counts, agenda, busy, tasks, updates, brief, alerts] =
+		await Promise.all([
+			db.item.groupBy({ by: ["kind"], where: open, _count: true }),
+			db.item.findMany({
+				where: { ...events, ...visible(u) },
+				select: fields,
+				orderBy: { start: "asc" },
+				take: 100,
+			}),
+			db.item.findMany({
+				where: { ...events, NOT: visible(u) },
+				select: { start: true, end: true },
+				take: 100,
+			}),
+			db.item.findMany({
+				where: { ...open, kind: { in: ["task", "request"] } },
+				orderBy: [{ priority: "desc" }, { start: "asc" }],
+				select: fields,
+				take: 6,
+			}),
+			db.item.findMany({
+				where: {
+					...open,
+					kind: {
+						in:
+							u.role === "admin"
+								? ["message", "note", "proposal"]
+								: ["message", "note"],
+					},
+				},
+				orderBy: { updated: "desc" },
+				select: fields,
+				take: 5,
+			}),
+			db.item.findFirst({
+				where: { ...open, kind: "briefing" },
+				orderBy: { updated: "desc" },
+				select: { id: true, title: true, body: true },
+			}),
+			db.alert.count({
+				where: { userId: u.id, read: false, item: visible(u) },
+			}),
+		]);
+	res.json({
+		counts: Object.fromEntries(counts.map((c) => [c.kind, c._count])),
+		agenda,
+		busy,
+		tasks,
+		updates,
+		brief,
+		alerts,
+	});
+});
+records.post("/items{/:id}", async (req, res) => {
+	const u = actor(res),
+		id = z.uuid().optional().parse(req.params.id),
+		request = z.uuid().parse(req.get("Idempotency-Key"));
+	const data = schema.parse(req.body);
+	ensure(!["proposal", "briefing", "message", "fact"].includes(data.kind));
+	ensure(
+		data.scope === "shared" ||
+			data.scope === "confidential" ||
+			data.scope === (u.role === "owner" ? "private" : "internal"),
+	);
+	ensure(!data.assignee || data.scope === "shared" || data.assignee === u.id);
+	ensure(
+		data.kind !== "event" || (data.start && data.end && data.start < data.end),
+		400,
+		"invalid",
+	);
+	const { version, ...values } = data;
+	const change = { ...values, search: normalize(data.title + " " + data.body) };
+	const result = await db.$transaction(async (tx) => {
+		const old = await tx.audit.findUnique({
+			where: { userId_request: { userId: u.id, request } },
+		});
+		if (old) return old.target;
+		if (data.parentId)
+			ensure(
+				await tx.item.findFirst({
+					where: {
+						id: data.parentId,
+						...visible(u),
+						scope: data.scope,
+						kind: { not: "proposal" },
+					},
+				}),
+			);
+		if (id) {
+			const row = await tx.item.findFirst({ where: { id, ...visible(u) } });
+			ensure(
+				row &&
+					row.scope === data.scope &&
+					row.kind === data.kind &&
+					row.parentId === data.parentId,
+			);
+			ensure(row.version === version, 409, "conflict");
+		}
+		const item = id
+			? await tx.item.update({
+					where: { id, version },
+					data: { ...change, version: { increment: 1 } },
+				})
+			: await tx.item.create({ data: { ...change, author: u.id } });
+		await tx.audit.create({
+			data: {
+				action: id ? "edit" : "create",
+				userId: u.id,
+				target: item.id,
+				request,
+			},
+		});
+		await alert(tx, item, u.id);
+		return item.id;
+	});
+	res.json({ id: result });
+});
+records.get("/alerts", async (_req, res) => {
+	const u = actor(res);
+	res.json(
+		await db.alert.findMany({
+			where: { userId: u.id, item: visible(u) },
+			orderBy: { created: "desc" },
+			take: 50,
+			include: { item: { select: { title: true } } },
+		}),
+	);
+});
+records.post("/alerts/:id", async (req, res) => {
+	await db.alert.updateMany({
+		where: { userId: actor(res).id, id: z.uuid().parse(req.params.id) },
+		data: { read: true },
+	});
+	res.json({ ok: true });
+});

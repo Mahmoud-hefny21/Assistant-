@@ -1,3 +1,3 @@
-import 'dotenv/config'
-import {app} from './app.ts'
-app.listen(Number(process.env.PORT||3000),'0.0.0.0')
+import "dotenv/config";
+import { app } from "./app.ts";
+app.listen(Number(process.env.PORT || 3000), "0.0.0.0");

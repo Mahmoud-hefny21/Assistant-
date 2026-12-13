@@ -1,0 +1,70 @@
+import "./isolation.ts";
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { db } from "../apps/api/src/db.ts";
+import { hash } from "../apps/api/src/auth.ts";
+for (const role of ["admin", "owner"] as const)
+	test(role + " workspace", async ({ page, context, baseURL }) => {
+		const user = await db.user.upsert({
+			where: { role },
+			create: { name: role, role, email: role + "@example.test" },
+			update: {},
+		});
+		const key = randomUUID();
+		await db.session.create({
+			data: {
+				userId: user.id,
+				hash: hash(key),
+				expires: new Date(Date.now() + 180000),
+			},
+		});
+		await context.addCookies([
+			{
+				name: "__Host-session",
+				value: key,
+				url: baseURL!.replace("http:", "https:"),
+				httpOnly: true,
+				secure: true,
+				sameSite: "Lax",
+			},
+		]);
+		const errors: string[] = [];
+		page.on("pageerror", (e) => errors.push(e.message));
+		await page.goto("/");
+		await expect(page.getByText("Quick actions")).toBeVisible();
+		await page.locator(".quick a").nth(1).click();
+		await page.getByLabel("Title").fill("Fixture • Contract review");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(
+			page.getByText("Fixture • Contract review", { exact: false }).first(),
+		).toBeVisible();
+		await page.locator(".brand").click();
+		for (const width of [320, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+			await page.setViewportSize({ width, height: 860 });
+			for (const lang of ["en", "ar"]) {
+				if ((await page.locator("html").getAttribute("lang")) !== lang)
+					await page.locator(".bar button").click();
+				await expect(page.locator(".quick")).toBeVisible();
+				expect(
+					await page.evaluate(() => document.documentElement.scrollWidth),
+				).toBeLessThanOrEqual(width);
+				await page.screenshot({
+					path: "test-results/" + role + "-" + lang + "-" + width + ".png",
+					fullPage: true,
+				});
+			}
+		}
+		await page.setViewportSize({ width: 320, height: 750 });
+		await page.locator(".bar button").click();
+		await page.locator(".bar a").last().click();
+		await expect(page.locator("form")).toBeVisible();
+		if (role === "admin") {
+			await page.getByLabel("Company name").fill("Fixture Office");
+			await page.getByRole("button", { name: "Save & continue" }).click();
+			await expect(page.getByLabel("Authorized Google email")).toBeVisible();
+		}
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320);
+		expect(errors).toEqual([]);
+	});

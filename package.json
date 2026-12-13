@@ -12,7 +12,7 @@
     "start": "tsx apps/api/src/server.ts",
     "db": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
     "generate": "prisma generate --schema apps/api/prisma/schema.prisma",
-    "e2e": "playwright test"
+    "e2e": "tsx tests/run.ts browser"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
