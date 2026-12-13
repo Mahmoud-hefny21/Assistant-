@@ -14,6 +14,11 @@ test("push fails closed, transport receives only generic copy", async () => {
 		expect(fetcher).not.toHaveBeenCalled();
 		vi.stubEnv("PUSH_APPROVED", "yes");
 		vi.stubEnv("ONESIGNAL_API_KEY", "synthetic");
+		vi.stubEnv("ONESIGNAL_APP_ID", "synthetic-key-id");
+		await expect(notify([randomUUID()], randomUUID())).rejects.toThrow(
+			"configuration",
+		);
+		expect(fetcher).not.toHaveBeenCalled();
 		vi.stubEnv("ONESIGNAL_APP_ID", randomUUID());
 		vi.stubEnv("BASE_URL", "http://localhost:6670");
 		await notify([randomUUID()], randomUUID());

@@ -6,7 +6,7 @@ import { visible } from "./records.ts";
 export const push = Router();
 const configured = () =>
 	!!(
-		process.env.ONESIGNAL_APP_ID &&
+		z.uuidv4().safeParse(process.env.ONESIGNAL_APP_ID).success &&
 		process.env.ONESIGNAL_API_KEY &&
 		process.env.PUSH_APPROVED === "yes"
 	);
