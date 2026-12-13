@@ -8,7 +8,7 @@ const server = createServer(app);
 const io = realtime(server);
 const jobs = process.env.JOBS === "on" ? await startJobs() : null;
 server.listen(
-	Number(process.env.PORT || 6666),
+	Number(process.env.PORT || 6670),
 	process.env.BIND_ADDRESS || "127.0.0.1",
 );
 async function stop() {

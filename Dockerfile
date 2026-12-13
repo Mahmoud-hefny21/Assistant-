@@ -19,5 +19,5 @@ COPY package.json ./
 RUN mkdir /data && chown node:node /data
 ENV NODE_ENV=production BIND_ADDRESS=0.0.0.0 FILE_ROOT=/data
 USER node
-EXPOSE 6666
+EXPOSE 6670
 CMD ["node","--import","tsx","apps/api/src/server.ts"]
