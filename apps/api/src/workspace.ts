@@ -53,6 +53,12 @@ workspace.put("/setup", async (req, res) => {
 				name: data.owner.name,
 				profile: data.owner,
 			};
+			if (existing && existing.email !== data.ownerEmail)
+				ensure(
+					!(await tx.item.count({ where: { viewerId: existing.id } })),
+					409,
+					"bound",
+				);
 			if (existing)
 				ensure(
 					(

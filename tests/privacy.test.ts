@@ -76,6 +76,26 @@ test("busy masking, private search, idempotency, conflict, stale versions and al
 		expect(await (await owner(path + "/" + version.id)).text()).toBe(content);
 		expect((await admin(path + "/" + version.id)).status).toBe(404);
 		expect((await admin(path, "overwrite")).status).toBe(404);
+		expect(
+			(await admin("grant/" + doc.id, { version: 1, allow: true })).status,
+		).toBe(403);
+		expect(
+			(await owner("grant/" + doc.id, { version: 1, allow: true })).status,
+		).toBe(200);
+		expect(await (await admin(path + "/" + version.id)).text()).toBe(content);
+		expect((await admin(path, "overwrite")).status).toBe(403);
+		expect(
+			(await owner("grant/" + doc.id, { version: 2, allow: false })).status,
+		).toBe(200);
+		expect((await admin(path + "/" + version.id)).status).toBe(404);
+		const exported = {
+			label: "Synthetic",
+			text: "31/01/2026, 3:15 PM - Sara: multiline\\nhello",
+			mdy: false,
+			shared: false,
+		};
+		expect((await (await owner("import", exported)).json()).count).toBe(1);
+		expect((await (await owner("import", exported)).json()).count).toBe(0);
 		expect((await (await owner("items", row, key)).json()).id).toEqual(id);
 		expect(
 			(await (await owner("items?q=خاص&kind=event")).json()).rows.length,

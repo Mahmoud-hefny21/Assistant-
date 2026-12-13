@@ -12,6 +12,7 @@ export function visible(u: User): Prisma.ItemWhereInput {
 			{ scope: "shared" },
 			{ scope: u.role === "owner" ? "private" : "internal", author: u.id },
 			{ scope: "confidential", author: u.id },
+			{ viewerId: u.id },
 			...(u.role === "admin" ? [{ scope: "review" as const }] : []),
 		],
 	};
@@ -168,7 +169,13 @@ records.get("/agenda", async (req, res) => {
 			take: 201,
 		}),
 		db.item.findMany({
-			where: { ...range, NOT: visible(u), state: "open" },
+			where: {
+				...range,
+				author: { not: u.id },
+				scope: { not: "shared" },
+				OR: [{ viewerId: null }, { viewerId: { not: u.id } }],
+				state: "open",
+			},
 			select: { start: true, end: true },
 			orderBy: { start: "asc" },
 			take: 201,
@@ -223,7 +230,12 @@ records.get("/home", async (req, res) => {
 				take: 100,
 			}),
 			db.item.findMany({
-				where: { ...events, NOT: visible(u) },
+				where: {
+					...events,
+					author: { not: u.id },
+					scope: { not: "shared" },
+					OR: [{ viewerId: null }, { viewerId: { not: u.id } }],
+				},
 				select: { start: true, end: true },
 				take: 100,
 			}),
@@ -305,6 +317,7 @@ records.post("/items{/:id}", async (req, res) => {
 			const row = await tx.item.findFirst({ where: { id, ...visible(u) } });
 			ensure(
 				row &&
+					(row.scope === "shared" || row.author === u.id) &&
 					row.scope === data.scope &&
 					row.kind === data.kind &&
 					row.parentId === data.parentId,
@@ -330,8 +343,52 @@ records.post("/items{/:id}", async (req, res) => {
 		await alert(tx, item, u.id);
 		return item.id;
 	});
-	changes.emit("changed", data.scope === "shared" ? undefined : u.id);
+	const audience = await db.item.findUnique({
+		where: { id: result },
+		select: { viewerId: true },
+	});
+	changes.emit(
+		"changed",
+		data.scope === "shared" || audience?.viewerId ? undefined : u.id,
+	);
 	res.json({ id: result });
+});
+records.post("/grant/:id", async (req, res) => {
+	const u = actor(res);
+	const id = z.uuid().parse(req.params.id);
+	const { version, allow } = z
+		.object({ version: z.number().int().positive(), allow: z.boolean() })
+		.strict()
+		.parse(req.body);
+	await db.$transaction(async (tx) => {
+		const other = await tx.user.findFirst({ where: { id: { not: u.id } } });
+		ensure(other, 409, "missing");
+		const row = await tx.item.findFirst({
+			where: {
+				id,
+				author: u.id,
+				scope: { in: ["confidential", "private", "internal"] },
+			},
+		});
+		ensure(row);
+		ensure(row.version === version, 409, "conflict");
+		await tx.item.update({
+			where: { id, version },
+			data: { viewerId: allow ? other.id : null, version: { increment: 1 } },
+		});
+		if (!allow)
+			await tx.alert.deleteMany({ where: { userId: other.id, itemId: id } });
+		await tx.audit.create({
+			data: {
+				userId: u.id,
+				action: allow ? "grant" : "revoke",
+				target: id,
+				request: z.uuid().parse(req.get("Idempotency-Key")),
+			},
+		});
+	});
+	changes.emit("changed");
+	res.json({ ok: true });
 });
 records.get("/alerts", async (_req, res) => {
 	const u = actor(res);

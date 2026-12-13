@@ -54,6 +54,7 @@ documents.post(
 	async (req, res) => {
 		const u = actor(res);
 		const item = await authorize(String(req.params.id), u);
+		ensure(item.scope === "shared" || item.author === u.id);
 		const bytes = req.body as Buffer;
 		ensure(Buffer.isBuffer(bytes) && bytes.length > 0, 400, "file");
 		const mime = req.is("application/pdf") ? "application/pdf" : "text/plain";

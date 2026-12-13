@@ -17,6 +17,8 @@ export type Kind = (typeof kinds)[number];
 export type Entry = {
 	id: string;
 	kind: Kind;
+	author: string;
+	viewerId: string | null;
 	title: string;
 	body: string;
 	state: string;

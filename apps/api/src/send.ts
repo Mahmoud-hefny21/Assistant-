@@ -93,7 +93,13 @@ export async function deliver(
 				version: d.version,
 			},
 		});
-		ensure(item && item.body.trim(), 409, "conflict");
+		ensure(
+			item &&
+				(item.scope === "shared" || item.author === u.id) &&
+				item.body.trim(),
+			409,
+			"conflict",
+		);
 		if (a.provider === "meta") {
 			ensure(
 				process.env.META_APPROVED === "yes" &&

@@ -1,0 +1,2 @@
+ALTER TABLE "Item" ADD COLUMN "viewerId" uuid REFERENCES "User"(id),
+ADD CONSTRAINT viewer_scope CHECK ("viewerId" IS NULL OR ("viewerId" <> author AND scope IN ('private','internal','confidential')));

@@ -1,4 +1,5 @@
 import { SendDraft } from "./SendDraft";
+import { Grant } from "./Grant";
 import { ImportChat } from "./ImportChat";
 import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
@@ -241,12 +242,24 @@ function Editor({
 			: "";
 	const [, , parent, inherited] = path.split("/");
 	const [scope, visibility] = useState(r?.scope || inherited || "shared");
-	if (["message", "briefing", "fact", "proposal"].includes(kind))
+	const readOnly = r && r.author !== me.id && r.scope !== "shared";
+	if (readOnly || ["message", "briefing", "fact", "proposal"].includes(kind))
 		return (
 			<section>
 				<h1>{r?.title}</h1>
+				{readOnly && <p>{t("Read only", "قراءة فقط")}</p>}
+				{readOnly && r.kind === "document" && (
+					<Versions id={r.id} t={t} readOnly />
+				)}
+				{r && <Grant r={r} t={t} me={me} refresh={refresh} />}
+				{readOnly && r.start && (
+					<p>
+						{new Date(r.start).toLocaleString()} –{" "}
+						{r.end && new Date(r.end).toLocaleString()}
+					</p>
+				)}
 				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
-				{kind === "message" && r && <Related r={r} t={t} />}
+				{!readOnly && kind === "message" && r && <Related r={r} t={t} />}
 				{r?.sourceAt && (
 					<p>
 						{String(r.meta.channel || r.meta.sender || "")} ·{" "}
@@ -312,6 +325,7 @@ function Editor({
 	}
 	return (
 		<section>
+			{r && <Grant r={r} t={t} me={me} refresh={refresh} />}
 			{r && kind === "document" && <Versions id={r.id} t={t} />}
 			<form
 				onSubmit={(e) => {
@@ -345,6 +359,7 @@ function Editor({
 						value={scope}
 						onChange={(e) => visibility(e.target.value)}
 					>
+						<option value="confidential">{t("Confidential", "سري")}</option>
 						<option value="shared">{t("Shared", "مشترك")}</option>
 						<option value={me.role === "admin" ? "internal" : "private"}>
 							{t("Only me", "أنا فقط")}

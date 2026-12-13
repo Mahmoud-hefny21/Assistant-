@@ -42,11 +42,20 @@ const cache = new QueryClient({
 	defaultOptions: { queries: { retry: false, staleTime: 15000 } },
 });
 const refresh = () => {
+	cache.removeQueries({ type: "inactive" });
 	void cache.invalidateQueries();
 };
-const link = (s: string) => {
-	location.hash = s;
-};
+const channel =
+	typeof BroadcastChannel === "undefined"
+		? undefined
+		: new BroadcastChannel("workspace-session");
+channel?.addEventListener("message", () => {
+	cache.clear();
+	location.replace("/");
+});
+window.addEventListener("pageshow", (e) => {
+	if (e.persisted) location.reload();
+});
 function App() {
 	const user = useQuery({ queryKey: ["me"], queryFn: () => request<Me>("me") });
 	const uid = user.data?.id;
@@ -227,6 +236,7 @@ function App() {
 										type="button"
 										onClick={async () => {
 											await request("logout", {});
+											channel?.postMessage("logout");
 											cache.clear();
 											location.replace("/");
 										}}

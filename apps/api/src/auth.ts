@@ -159,6 +159,11 @@ export const guard: RequestHandler = async (req, res, next) => {
 		);
 	res.locals.user = await current(req.headers.cookie);
 	ensure(res.locals.user, 401, "login");
+	ensure(
+		!req.get("X-Identity") || req.get("X-Identity") === actor(res).id,
+		401,
+		"login",
+	);
 	next();
 };
 auth.post("/logout", guard, async (req, res) => {
