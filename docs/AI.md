@@ -1,0 +1,7 @@
+# AI use and cost
+
+In Assistant an admin chooses exactly one provider per request. Gemini requires a verified free project. Claude Haiku 5.5 and Grok 4.7 require the corresponding server API key, explicit billing approval and confirmation for each request. Each provider has a separate privacy gate. No failover, no paid calls from scheduled tasks and no automatic actions. The configured daily request cap is shared across all providers and includes failed attempts. Disable paid providers by leaving their billing flags at no.
+
+For 1,000 input and 300 output tokens, estimated standard text rates are USD 0.00025 for Claude and USD 0.0038 for Grok. Estimates use reported input and output only, excluding discounts, taxes and additional tools. Legacy rows may only have total tokens. Quota and billing dashboards remain authoritative. Daily counts reset at 00:00 UTC. Gemini free access can be rate limited. The application cannot verify provider billing or data handling agreements.
+
+Check rates before enabling [Claude](https://platform.claude.com/docs/en/about-claude/pricing), [Grok](https://docs.x.ai/developers/models) or [Gemini](https://ai.google.dev/gemini-api/docs/pricing). Test synthetic sources first. Untrusted responses must satisfy the shared schema and evidence checks. Shared notes and messages are eligible only with privacy approval. Anonymous users and owner sessions cannot initiate analysis. Review and approval are mandatory.

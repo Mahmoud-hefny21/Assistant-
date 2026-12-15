@@ -231,9 +231,9 @@ export default function Operations({
 					</small>
 				</section>
 				<section>
-					<h2>Gemini · {t("Usage today", "استهلاك اليوم")}</h2>
+					<h2>AI · {t("Usage today", "استهلاك اليوم")}</h2>
 					<p>
-						{ai.model || statuses.missing} ·{" "}
+						Gemini · {ai.model || statuses.missing} ·{" "}
 						{!ai.key || !ai.free
 							? t("Configuration required", "الإعداد مطلوب")
 							: ai.paused || !ai.limit
@@ -271,6 +271,7 @@ export default function Operations({
 						{t("Accessible document versions", "إصدارات الملفات المتاحة")} ·{" "}
 						{(d.fileBytes / 1048576).toFixed(2)} MB
 					</p>
+					<a href="#assistant">{t("Usage by provider", "استهلاك كل مزوّد")}</a> ·{" "}
 					<a href="#settings">{t("Change settings", "تعديل الإعدادات")}</a>
 				</section>
 			</div>

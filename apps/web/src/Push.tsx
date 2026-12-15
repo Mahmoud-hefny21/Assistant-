@@ -52,7 +52,7 @@ export function Push({ t }: { t: T }) {
 	const appId = q.data?.appId;
 	if (!appId)
 		return (
-			<p>
+			<p className="connection-card connection-meta">
 				OneSignal ·{" "}
 				{q.error
 					? t("Unavailable", "غير متاح")

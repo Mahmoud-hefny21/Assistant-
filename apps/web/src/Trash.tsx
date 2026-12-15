@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Trash2, RotateCcw } from "lucide-react";
+import { Lock, RotateCcw, Trash2 } from "lucide-react";
 import { request, type T } from "./client";
 import { notify } from "./Feedback";
 import type { Entry } from "../../../packages/shared/records";
@@ -67,45 +67,101 @@ export function Trash({ t, refresh }: { t: T; refresh: () => void }) {
 	});
 	const rows = q.data?.pages.flatMap((p) => p.rows) ?? [];
 	return (
-		<section>
-			<h1>
-				<Trash2 /> {t("Trash", "المحذوفات")}
-			</h1>
-			<p>
-				{t(
-					"Only your local records appear here.",
-					"تظهر هنا سجلاتك المحلية فقط.",
-				)}
-			</p>
-			{q.isPending ? (
-				t("Loading…", "تحميل…")
-			) : q.error ? (
-				<button type="button" onClick={() => q.refetch()}>
-					{t("Retry", "إعادة المحاولة")}
-				</button>
-			) : !rows.length ? (
-				t("Trash is empty", "المحذوفات فارغة")
-			) : (
-				rows.map((r) => (
-					<div className="row" key={r.id}>
-						<span>
-							{r.title}
-							<small>
-								{new Date(r.updated).toLocaleDateString(t("en", "ar"))}
-							</small>
-						</span>
-						<button type="button" onClick={() => recycle(r, true, t, refresh)}>
-							<RotateCcw />
-							{t("Restore", "استرجاع")}
+		<div className="page-shell">
+			<div className="page-hero-band">
+				<div className="page-hero-main">
+					<span className="page-hero-icon" aria-hidden="true">
+						<Trash2 />
+					</span>
+					<div className="page-hero-copy">
+						<h1>{t("Trash", "المحذوفات")}</h1>
+						<p>
+							{t(
+								"Only your local records appear here. Restore items anytime.",
+								"تظهر هنا سجلاتك المحلية فقط. يمكنك استرجاعها في أي وقت.",
+							)}
+						</p>
+					</div>
+				</div>
+			</div>
+			<section className="page-summary">
+				<div className="page-summary-item">
+					<strong>
+						<Trash2 className="sum-rose" />
+						{rows.length.toLocaleString(t("en", "ar"))}
+						{q.hasNextPage ? "+" : ""}
+					</strong>
+					<span>{t("In Trash", "في المحذوفات")}</span>
+				</div>
+				<div className="page-summary-item">
+					<strong>
+						<RotateCcw className="sum-emerald" />
+						{t("Instant", "فوري")}
+					</strong>
+					<span>{t("Restore", "الاسترجاع")}</span>
+				</div>
+				<div className="page-summary-item">
+					<strong>
+						<Lock className="sum-blue" />
+						{t("Private", "خاص")}
+					</strong>
+					<span>{t("Local only", "محلي فقط")}</span>
+				</div>
+			</section>
+			<section className="page-body-card">
+				{q.isPending ? (
+					<p className="empty-state">{t("Loading…", "تحميل…")}</p>
+				) : q.error ? (
+					<div className="empty-state">
+						<button
+							type="button"
+							className="btn-secondary"
+							onClick={() => q.refetch()}
+						>
+							{t("Retry", "إعادة المحاولة")}
 						</button>
 					</div>
-				))
-			)}
-			{q.hasNextPage && (
-				<button type="button" onClick={() => q.fetchNextPage()}>
-					{t("More", "المزيد")}
-				</button>
-			)}
-		</section>
+				) : !rows.length ? (
+					<p className="empty-state">
+						{t("Trash is empty", "المحذوفات فارغة")}
+					</p>
+				) : (
+					<div className="record-list">
+						{rows.map((r) => (
+							<div className="record-row trash-row" key={r.id}>
+								<span className="record-icon icon-rose" aria-hidden="true">
+									<Trash2 />
+								</span>
+								<span className="record-body">
+									<strong className="record-title">{r.title}</strong>
+									<small className="record-meta">
+										<span>
+											{new Date(r.updated).toLocaleDateString(t("en", "ar"))}
+										</span>
+									</small>
+								</span>
+								<button
+									type="button"
+									className="btn-secondary"
+									onClick={() => recycle(r, true, t, refresh)}
+								>
+									<RotateCcw />
+									<span>{t("Restore", "استرجاع")}</span>
+								</button>
+							</div>
+						))}
+					</div>
+				)}
+				{q.hasNextPage && (
+					<button
+						type="button"
+						className="btn-secondary load-more"
+						onClick={() => q.fetchNextPage()}
+					>
+						{t("More", "المزيد")}
+					</button>
+				)}
+			</section>
+		</div>
 	);
 }

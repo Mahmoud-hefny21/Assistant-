@@ -13,7 +13,22 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { Skeleton } from "./Feedback";
 import { EditStatus, notify } from "./Feedback";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Plus, ChevronRight, Lock } from "lucide-react";
+import {
+	CalendarDays,
+	CheckCircle2,
+	CheckSquare,
+	ChevronRight,
+	ClipboardList,
+	Files,
+	Inbox,
+	LayoutGrid,
+	Lock,
+	Mail,
+	Plus,
+	Search,
+	ShieldCheck,
+	Sparkles,
+} from "lucide-react";
 import { request, type Me, type T } from "./client";
 import type { Entry, Kind } from "../../../packages/shared/records";
 type Props = { me: Me; t: T; path: string; refresh: () => void };
@@ -85,7 +100,9 @@ export default function Records(props: Props) {
 			}),
 	});
 	const rows = list.data?.pages.flatMap((p) => p.rows) || [];
-	const empty = <p>{t("Nothing here yet", "لا توجد عناصر")}</p>;
+	const empty = (
+		<p className="empty-state">{t("Nothing here yet", "لا توجد عناصر")}</p>
+	);
 	const loading = <Skeleton t={t} />;
 	const error = (
 		<p role="alert">
@@ -143,24 +160,142 @@ export default function Records(props: Props) {
 			<Editor {...props} kind={item.data.kind} entry={item.data} />
 		);
 	if (page === "new") return <Editor {...props} kind={kind} />;
+	const pageTitle = search
+		? page === "assistant"
+			? t("Assistant", "المساعد")
+			: t("Search", "بحث")
+		: labels[kind];
+	const pageSubtitle =
+		page === "assistant"
+			? t(
+					"Run AI diagnostics and search your authorized workspace sources.",
+					"تشغيل تحليلات الذكاء الاصطناعي والبحث في مصادرك المصرح بها.",
+				)
+			: page === "search"
+				? t(
+						"Search across your authorized records, tasks, and messages.",
+						"ابحث في السجلات والمهام والرسائل المصرح بها.",
+					)
+				: kind === "task"
+					? t(
+							"Track priorities, deadlines, and assigned action items.",
+							"تابع الأولويات والمواعيد النهائية والمهام المسندة.",
+						)
+					: kind === "request"
+						? t(
+								"Manage incoming requests, approvals, and follow-ups.",
+								"إدارة الطلبات الواردة والموافقات والمتابعات.",
+							)
+						: ["message", "draft"].includes(kind)
+							? t(
+									"Review executive messages, drafts, and WhatsApp imports.",
+									"راجع الرسائل والمسودات واستيراد محادثات واتساب.",
+								)
+							: kind === "proposal"
+								? t(
+										"Review AI-generated proposals before publishing.",
+										"راجع المقترحات المولّدة بالذكاء الاصطناعي قبل الاعتماد.",
+									)
+								: t(
+										"Organize contacts, companies, projects, documents, and memory.",
+										"نظّم جهات الاتصال والشركات والمشروعات والوثائق والذاكرة.",
+									);
+	const HeroIcon =
+		page === "assistant"
+			? Sparkles
+			: page === "search"
+				? Search
+				: kind === "task"
+					? CheckSquare
+					: kind === "request"
+						? Files
+						: ["message", "draft"].includes(kind)
+							? Inbox
+							: kind === "proposal"
+								? ClipboardList
+								: LayoutGrid;
+	const activeFilterLabel =
+		kind === "proposal"
+			? (
+					{
+						"": t("All", "الكل"),
+						pending: t("Pending", "بانتظار المراجعة"),
+						snoozed: t("Snoozed", "مؤجل"),
+						approved: t("Approved", "معتمد"),
+						rejected: t("Rejected", "مرفوض"),
+					} as Record<string, string>
+				)[filter] || t("All", "الكل")
+			: ["task", "request"].includes(kind)
+				? (
+						{
+							"": t("All", "الكل"),
+							mine: t("Assigned to me", "مسندة إلي"),
+							overdue: t("Overdue", "متأخرة"),
+							completed: t("Completed", "مكتملة"),
+						} as Record<string, string>
+					)[filter] || t("All", "الكل")
+				: search && category
+					? labels[category as Kind]
+					: labels[kind] || t("All", "الكل");
+	const rowVisual = (r: Entry) => {
+		if (r.scope !== "shared") return [Lock, "icon-gold"] as const;
+		if (r.kind === "event") return [CalendarDays, "icon-blue"] as const;
+		if (r.kind === "task") return [CheckSquare, "icon-emerald"] as const;
+		if (r.kind === "message" || r.kind === "draft")
+			return [Mail, "icon-indigo"] as const;
+		if (r.kind === "request") return [Files, "icon-gold"] as const;
+		if (r.kind === "proposal") return [Sparkles, "icon-indigo"] as const;
+		return [LayoutGrid, "icon-blue"] as const;
+	};
 	return (
-		<section>
-			<div className="row">
-				<h1>
-					{search
-						? page === "assistant"
-							? t("Assistant", "المساعد")
-							: t("Search", "بحث")
-						: labels[kind]}
-				</h1>
+		<div className="page-shell">
+			<div className="page-hero-band">
+				<div className="page-hero-main">
+					<span className="page-hero-icon" aria-hidden="true">
+						<HeroIcon />
+					</span>
+					<div className="page-hero-copy">
+						<h1>{pageTitle}</h1>
+						<p>{pageSubtitle}</p>
+					</div>
+				</div>
 				{!search &&
 					!["proposal", "fact", "briefing", "message"].includes(kind) && (
-						<a className="primary" href={"#new/" + kind}>
+						<a className="hero-cta" href={"#new/" + kind}>
 							<Plus />
-							{t("Add", "إضافة")}
+							<span>{t("Add", "إضافة")}</span>
 						</a>
 					)}
 			</div>
+			<section className="page-summary">
+				<div className="page-summary-item">
+					<strong>
+						<HeroIcon className="sum-blue" />
+						{rows.length.toLocaleString(t("en", "ar"))}
+						{list.hasNextPage ? "+" : ""}
+					</strong>
+					<span>{t("Items shown", "العناصر المعروضة")}</span>
+				</div>
+				<div className="page-summary-item">
+					<strong>
+						<CheckCircle2 className="sum-emerald" />
+						{activeFilterLabel}
+					</strong>
+					<span>{t("Current view", "العرض الحالي")}</span>
+				</div>
+				<div className="page-summary-item">
+					<strong>
+						<ShieldCheck className="sum-rose" />
+						{q.trim()
+							? t("Filtered", "مُصفّى")
+							: me.role === "admin"
+								? t("Admin", "مدير")
+								: t("Owner", "مالك")}
+					</strong>
+					<span>{q.trim() ? t("Search", "بحث") : t("Access", "الصلاحية")}</span>
+				</div>
+			</section>
+			<section className="page-body-card records-page">
 			{hub.includes(kind) && (
 				<div className="tabs">
 					{hub.map((k) => (
@@ -177,35 +312,49 @@ export default function Records(props: Props) {
 			{kind === "message" && <ImportChat t={t} refresh={refresh} />}
 			{["message", "draft"].includes(kind) && (
 				<div className="tabs">
-					<a href="#message">{labels.message}</a>
-					<a href="#draft">{labels.draft}</a>
+					<a
+						aria-current={kind === "message" ? "page" : undefined}
+						href="#message"
+					>
+						{labels.message}
+					</a>
+					<a aria-current={kind === "draft" ? "page" : undefined} href="#draft">
+						{labels.draft}
+					</a>
 				</div>
 			)}
 			{page === "assistant" && (
 				<>
 					{me.role === "admin" && (
-						<section className="brief">
-							<h2>Gemini</h2>
-							<p>
-								{me.geminiPrivacyApproved
-									? t(
-											"Shared messages and notes only.",
-											"الرسائل والملاحظات المشتركة فقط.",
-										)
-									: t(
-											"Test data only. Your records stay out of this test.",
-											"بيانات تجريبية فقط. لن تُرسل سجلاتك في هذا الاختبار.",
-										)}
-							</p>
-							<div className="row">
+						<section className="brief assistant-gemini">
+							<div className="assistant-gemini-head">
+								<span className="record-icon icon-indigo" aria-hidden="true">
+									<Sparkles />
+								</span>
+								<div>
+									<h2>{t("AI analysis", "التحليل الذكي")}</h2>
+									<p>
+										{me.geminiPrivacyApproved
+											? t(
+													"Shared messages and notes only.",
+													"الرسائل والملاحظات المشتركة فقط.",
+												)
+											: t(
+													"Test data only. Your records stay out of this test.",
+													"بيانات تجريبية فقط. لن تُرسل سجلاتك في هذا الاختبار.",
+												)}
+									</p>
+								</div>
+							</div>
+							<div className="assistant-actions">
 								<Analyze t={t} />
-								<a href="#operations">
+								<a className="btn-secondary" href="#operations">
 									{t("Usage and limits", "الاستهلاك والحدود")}
 								</a>
 							</div>
 						</section>
 					)}
-					<p>
+					<p className="page-note">
 						{t(
 							"Search your authorized sources without sending this query to Gemini.",
 							"ابحث في المصادر المصرح بها دون إرسال البحث إلى جيميني.",
@@ -213,29 +362,34 @@ export default function Records(props: Props) {
 					</p>
 				</>
 			)}
-			<input
-				type="search"
-				aria-label={t("Search", "بحث")}
-				placeholder={t("Search…", "بحث…")}
-				value={q}
-				maxLength={150}
-				onChange={(e) => set(e.target.value)}
-			/>
-			{search && (
-				<label>
-					{t("Record type", "نوع السجل")}
-					<select value={category} onChange={(e) => choose(e.target.value)}>
-						<option value="">{t("All types", "كل الأنواع")}</option>
-						{Object.entries(labels)
-							.filter(([k]) => me.role === "admin" || k !== "proposal")
-							.map(([k, l]) => (
-								<option key={k} value={k}>
-									{l}
-								</option>
-							))}
-					</select>
-				</label>
-			)}
+			<div className={search ? "filter-bar" : "search-bar"}>
+				<div className="search-field">
+					<Search className="search-icon" aria-hidden="true" />
+					<input
+						type="search"
+						aria-label={t("Search", "بحث")}
+						placeholder={t("Search…", "بحث…")}
+						value={q}
+						maxLength={150}
+						onChange={(e) => set(e.target.value)}
+					/>
+				</div>
+				{search && (
+					<label>
+						{t("Record type", "نوع السجل")}
+						<select value={category} onChange={(e) => choose(e.target.value)}>
+							<option value="">{t("All types", "كل الأنواع")}</option>
+							{Object.entries(labels)
+								.filter(([k]) => me.role === "admin" || k !== "proposal")
+								.map(([k, l]) => (
+									<option key={k} value={k}>
+										{l}
+									</option>
+								))}
+						</select>
+					</label>
+				)}
+			</div>
 			{kind === "proposal" && (
 				<div className="tabs">
 					{[
@@ -275,34 +429,54 @@ export default function Records(props: Props) {
 					))}
 				</div>
 			)}
-			{list.isPending || term !== q.trim()
-				? loading
-				: list.error
-					? error
-					: rows.length
-						? rows.map((r) => (
-								<a className="line" href={"#view/" + r.id} key={r.id}>
-									{r.scope !== "shared" && <Lock />}
-									<span>
-										{r.title}
-										<small>
-											{labels[r.kind]} · {stateLabel(r.state, t)}{" "}
-											{r.start &&
-												new Date(r.start).toLocaleString(t("en", "ar"), {
+			{list.isPending || term !== q.trim() ? (
+				loading
+			) : list.error ? (
+				error
+			) : rows.length ? (
+				<div className="record-list">
+					{rows.map((r) => {
+						const [RowIcon, tone] = rowVisual(r);
+						return (
+							<a className="record-row" href={"#view/" + r.id} key={r.id}>
+								<span className={"record-icon " + tone} aria-hidden="true">
+									<RowIcon />
+								</span>
+								<span className="record-body">
+									<strong className="record-title">{r.title}</strong>
+									<small className="record-meta">
+										<span className="meta-pill">{labels[r.kind]}</span>
+										<span className="meta-pill">
+											{stateLabel(r.state, t)}
+										</span>
+										{r.start && (
+											<span>
+												{new Date(r.start).toLocaleString(t("en", "ar"), {
 													timeZone: me.timezone,
 												})}
-										</small>
-									</span>
-									<ChevronRight />
-								</a>
-							))
-						: empty}
+											</span>
+										)}
+									</small>
+								</span>
+								<ChevronRight className="record-arrow" />
+							</a>
+						);
+					})}
+				</div>
+			) : (
+				empty
+			)}
 			{list.hasNextPage && (
-				<button type="button" onClick={() => list.fetchNextPage()}>
+				<button
+					type="button"
+					className="btn-secondary load-more"
+					onClick={() => list.fetchNextPage()}
+				>
 					{t("More", "المزيد")}
 				</button>
 			)}
-		</section>
+			</section>
+		</div>
 	);
 }
 function Editor({

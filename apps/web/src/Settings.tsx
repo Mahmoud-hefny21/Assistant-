@@ -1,3 +1,13 @@
+import {
+	Bell,
+	Building2,
+	Camera,
+	CheckCircle2,
+	Link2,
+	Sparkles,
+	User,
+	UserCircle,
+} from "lucide-react";
 import { Push } from "./Push";
 import { EditStatus, notify } from "./Feedback";
 import { Analyze } from "./Review";
@@ -35,20 +45,39 @@ export function Settings({
 	const [message, report] = useState("");
 	const [busy, wait] = useState(false);
 	const sections = [
-		t("Company", "الشركة"),
-		t("Owner", "المالك"),
-		t("Accounts", "الحسابات"),
-		t("AI", "الذكاء الاصطناعي"),
-		t("Alerts", "التنبيهات"),
-		t("Review", "المراجعة"),
-		t("My profile", "ملفي"),
-	];
+		[t("Company", "الشركة"), Building2],
+		[t("Owner", "المالك"), UserCircle],
+		[t("Accounts", "الحسابات"), Link2],
+		[t("AI", "الذكاء الاصطناعي"), Sparkles],
+		[t("Alerts", "التنبيهات"), Bell],
+		[t("Review", "المراجعة"), CheckCircle2],
+		[t("My profile", "ملفي"), User],
+	] as const;
 	const update = (v: Partial<Setup>) => config && set({ ...config, ...v });
 	const person = step === 6 ? own : config?.owner || own;
 	const edit = (v: Partial<typeof own>) =>
 		step === 6
 			? change({ ...own, ...v })
 			: update({ owner: { ...person, ...v } });
+	const heroAvatar =
+		step === 0
+			? config?.logo || own.photo
+			: step === 1
+				? config?.owner.photo
+				: own.photo;
+	const heroName =
+		step === 0
+			? config?.company || me.company || t("Executive Assistant", "المساعد التنفيذي")
+			: person.name || me.name;
+	const heroSubtitle =
+		step === 0
+			? config?.industry || config?.timezone || me.timezone
+			: person.title ||
+				(step === 1
+					? t("Workspace Owner", "مالك مساحة العمل")
+					: me.role === "admin"
+						? t("Workspace Admin", "مدير مساحة العمل")
+						: t("Executive Member", "عضو تنفيذي"));
 	function field(
 		label: string,
 		value: string,
@@ -66,39 +95,29 @@ export function Settings({
 			</label>
 		);
 	}
-	function photo(value: string, put: (s: string) => void) {
-		return (
-			<>
-				<label>
-					{t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
-					{value && <img alt="" src={value} width="56" />}
-					<input
-						type="file"
-						accept="image/jpeg,image/png,image/webp"
-						onChange={(e) => {
-							const f = e.target.files?.[0];
-							if (!f) return;
-							e.target.value = "";
-							if (f.size > 61440)
-								return notify(t("Image too large", "الصورة كبيرة"), "error");
-							const r = new FileReader();
-							r.onerror = () =>
-								notify(
-									t("Image could not be read", "تعذر قراءة الصورة"),
-									"error",
-								);
-							r.onload = () => put(String(r.result));
-							r.readAsDataURL(f);
-						}}
-					/>
-				</label>
-				{value && (
-					<button type="button" onClick={() => put("")}>
-						{t("Remove image", "إزالة الصورة")}
-					</button>
-				)}
-			</>
-		);
+	const activePhoto =
+		step === 0
+			? config?.logo || ""
+			: step === 1
+				? config?.owner.photo || ""
+				: step === 6
+					? own.photo
+					: "";
+	const setActivePhoto =
+		step === 0 && config
+			? (logo: string) => update({ logo })
+			: step === 1 || step === 6
+				? (photo: string) => edit({ photo })
+				: null;
+	function pickPhoto(f: File | undefined) {
+		if (!f || !setActivePhoto) return;
+		if (f.size > 61440)
+			return notify(t("Image too large", "الصورة كبيرة"), "error");
+		const r = new FileReader();
+		r.onerror = () =>
+			notify(t("Image could not be read", "تعذر قراءة الصورة"), "error");
+		r.onload = () => setActivePhoto(String(r.result));
+		r.readAsDataURL(f);
 	}
 	function lang(value: string, put: (s: "en" | "ar") => void) {
 		return (
@@ -159,30 +178,92 @@ export function Settings({
 		}
 	}
 	return (
-		<section>
-			<div className="row">
-				{config && <a href="#operations">{t("Operations", "مركز الإدارة")}</a>}
-				<a href="#trash">{t("Trash", "المحذوفات")}</a>
+		<section className="page-card settings-page profile-card">
+			<div className="profile-banner">
+				<div className="profile-banner-copy">
+					<h1>{sections[step][0]}</h1>
+					<p>
+						{t(
+							"Manage your profile, preferences, and connected tools.",
+							"إدارة ملفك الشخصي وتفضيلاتك والأدوات المتصلة.",
+						)}
+					</p>
+				</div>
 			</div>
-			<div className="tabs">
-				{sections.map(
-					(s, i) =>
-						(config || i === 6) && (
-							<button
-								type="button"
-								key={s}
-								aria-pressed={step === i}
-								disabled={busy}
-								onClick={() => {
-									go(i);
-									report("");
+			<div className="profile-identity">
+				<div className="profile-avatar-wrap">
+					<div className="profile-avatar">
+						{heroAvatar ? <img alt="" src={heroAvatar} /> : <UserCircle />}
+					</div>
+					{setActivePhoto && (
+						<label
+							className="profile-avatar-badge"
+							title={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
+						>
+							<Camera />
+							<input
+								className="sr-only"
+								type="file"
+								aria-label={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
+								accept="image/jpeg,image/png,image/webp"
+								onChange={(e) => {
+									const f = e.target.files?.[0];
+									e.target.value = "";
+									pickPhoto(f);
 								}}
-							>
-								{s}
-							</button>
-						),
+							/>
+						</label>
+					)}
+				</div>
+				<strong className="profile-name">{heroName}</strong>
+				<span className="profile-role">{heroSubtitle}</span>
+				{setActivePhoto && activePhoto && (
+					<button
+						type="button"
+						className="profile-remove-photo"
+						onClick={() => setActivePhoto("")}
+					>
+						{t("Remove image", "إزالة الصورة")}
+					</button>
 				)}
 			</div>
+			<div className="profile-stats">
+				<div className="profile-stat stat-navy">
+					<strong>
+						{me.role === "admin" ? t("Admin", "مدير") : t("Owner", "مالك")}
+					</strong>
+					<span>{t("Account role", "الدور")}</span>
+				</div>
+				<div className="profile-stat stat-emerald">
+					<strong>
+						{person.reminders ? t("Active", "مفعّل") : t("Paused", "متوقف")}
+					</strong>
+					<span>{t("24h Reminders", "تذكير ٢٤ ساعة")}</span>
+				</div>
+				<div className="profile-stat stat-gold">
+					<strong>{person.language === "ar" ? "العربية" : "English"}</strong>
+					<span>{t("Language", "اللغة")}</span>
+				</div>
+			</div>
+			{config && (
+				<div className="tabs profile-tabs">
+					{sections.map(([s, Icon], i) => (
+						<button
+							type="button"
+							key={s}
+							aria-pressed={step === i}
+							disabled={busy}
+							onClick={() => {
+								go(i);
+								report("");
+							}}
+						>
+							<Icon />
+							<span>{s}</span>
+						</button>
+					))}
+				</div>
+			)}
 			<form
 				onInvalid={() =>
 					notify(
@@ -197,14 +278,13 @@ export function Settings({
 			>
 				<h2>
 					{step < 6 && `${step + 1}/6 · `}
-					{sections[step]}
+					{sections[step][0]}
 				</h2>
 				{config && step === 0 && (
 					<>
 						{field(t("Company name", "اسم الشركة"), config.company, (company) =>
 							update({ company }),
 						)}
-						{photo(config.logo, (logo) => update({ logo }))}
 						{field(t("Industry", "المجال"), config.industry, (industry) =>
 							update({ industry }),
 						)}
@@ -223,7 +303,12 @@ export function Settings({
 					</>
 				)}
 				{step === 1 && config && (
-					<a href="#owner-preview" target="_blank" rel="noreferrer">
+					<a
+						className="btn-secondary"
+						href="#owner-preview"
+						target="_blank"
+						rel="noreferrer"
+					>
 						{t(
 							"Preview saved owner dashboard",
 							"معاينة صفحة صاحبة الشركة المحفوظة",
@@ -254,7 +339,6 @@ export function Settings({
 						{field(t("Full name", "الاسم الكامل"), person.name, (name) =>
 							edit({ name }),
 						)}
-						{photo(person.photo, (photo) => edit({ photo }))}
 						{field(t("Title", "المنصب"), person.title, (title) =>
 							edit({ title }),
 						)}
@@ -334,9 +418,13 @@ export function Settings({
 				)}
 				<EditStatus t={t} dirty={dirty} busy={busy} />
 				{message && <div role="alert">{message}</div>}
-				<div className="row">
+				<div className="row form-actions">
 					{step > 0 && step < 6 && (
-						<button type="button" onClick={() => go(step - 1)}>
+						<button
+							type="button"
+							className="btn-secondary"
+							onClick={() => go(step - 1)}
+						>
 							{t("Back", "رجوع")}
 						</button>
 					)}

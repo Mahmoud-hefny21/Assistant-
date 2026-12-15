@@ -3,22 +3,102 @@ import { flushSync } from "react-dom";
 import { EditStatus, notify } from "./Feedback";
 import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
+import { useQuery } from "@tanstack/react-query";
+import {
+	keys,
+	providers,
+	type Provider,
+	estimate,
+} from "../../../packages/shared/providers";
+type Usage = {
+	key: Provider;
+	enabled: boolean;
+	privacy: boolean;
+	input: number;
+	output: number;
+	tokens: number;
+	requests: number;
+};
 export function Analyze({ t, id }: { t: T; id?: string }) {
+	const [provider, choose] = useState<Provider>("gemini");
+	const usage = useQuery({
+		queryKey: ["providers"],
+		queryFn: () => request<Usage[]>("providers"),
+	});
+	const selected = usage.data?.find((p) => p.key === provider);
+	const paid = provider !== "gemini";
 	const [status, set] = useState("");
 	const [busy, wait] = useState(false);
 	return (
-		<div>
+		<div className="provider-panel">
+			<label>
+				{t("AI provider", "مزوّد الذكاء الاصطناعي")}
+				<select
+					disabled={busy}
+					value={provider}
+					onChange={(e) => {
+						choose(e.target.value as Provider);
+						set("");
+					}}
+				>
+					{keys.map((key) => (
+						<option key={key} value={key}>
+							{providers[key].name}
+						</option>
+					))}
+				</select>
+			</label>
+			{usage.isError && (
+				<p role="alert">{t("Usage unavailable", "تعذر عرض الاستهلاك")}</p>
+			)}
+			{selected && (
+				<p>
+					{t("Today (UTC)", "اليوم (UTC)")} · {selected.requests}{" "}
+					{t("requests", "طلب")} · {selected.tokens} {t("tokens", "رمز")}
+					<br />
+					{t("Input", "الدخل")} {selected.input} · {t("Output", "الخرج")}{" "}
+					{selected.output} · ≈ $
+					{estimate(provider, selected.input, selected.output).toFixed(4)}
+				</p>
+			)}
+			{paid && (
+				<p>
+					{t(
+						"Paid API. Estimated USD per 1,000 input and 300 output tokens",
+						"خدمة مدفوعة. التكلفة التقديرية بالدولار لكل ١٠٠٠ رمز دخل و٣٠٠ رمز خرج",
+					)}{" "}
+					· ${estimate(provider, 1000, 300).toFixed(4)}
+					{!selected?.enabled && t(" · Disabled", " · متوقفة")}
+				</p>
+			)}
+			{id && !selected?.privacy && (
+				<p>{t("Privacy approval required.", "موافقة الخصوصية مطلوبة.")}</p>
+			)}
 			<button
 				type="button"
 				className="primary"
-				disabled={busy}
+				disabled={
+					busy || (paid && !selected?.enabled) || (!!id && !selected?.privacy)
+				}
 				onClick={async () => {
+					if (
+						paid &&
+						!confirm(
+							providers[provider].name +
+								" · " +
+								t(
+									"This request may incur charges. Continue?",
+									"قد يتم خصم رسوم لهذا الطلب. متابعة؟",
+								),
+						)
+					)
+						return;
 					wait(true);
 					set(t("Analyzing…", "جارٍ التحليل…"));
 					try {
 						const r = await request<{ tokens: number; count: number }>(
 							"analysis",
-							{ id },
+							{ id, provider, confirmed: paid },
 						);
 						notify(t("Analysis complete", "اكتمل التحليل"));
 						set(
@@ -51,16 +131,19 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 											),
 						);
 					} finally {
+						void usage.refetch();
 						wait(false);
 					}
 				}}
 			>
 				{id
 					? t("Analyze saved source", "تحليل المصدر المحفوظ")
-					: t(
-							"Test Gemini with synthetic data",
-							"اختبار جيميني ببيانات تجريبية",
-						)}
+					: paid
+						? t("Test with synthetic data", "اختبار ببيانات تجريبية")
+						: t(
+								"Test Gemini with synthetic data",
+								"اختبار جيميني ببيانات تجريبية",
+							)}
 			</button>
 			<p role="status">{status}</p>
 		</div>

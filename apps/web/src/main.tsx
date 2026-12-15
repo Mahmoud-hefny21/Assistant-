@@ -32,6 +32,10 @@ import {
 	Files,
 	CheckSquare,
 	Square,
+	ShieldCheck,
+	Globe,
+	Lock,
+	X,
 } from "lucide-react";
 import { request, type Me, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
@@ -142,34 +146,107 @@ function App() {
 		</button>
 	);
 	const me = user.data;
-	if (!me || user.error)
+	if (!me || user.error) {
+		const isUnavailable = !user.isPending && user.error?.message !== "login";
 		return (
 			<div className="login">
 				<header>
-					<Building2 /> Executive Assistant {toggle}
+					<div className="login-bar">
+						<div className="login-brand">
+							<span className="login-logo">
+								<Building2 />
+							</span>
+							<span>{t("Executive Assistant", "المساعد التنفيذي")}</span>
+						</div>
+						<button
+							type="button"
+							className="lang-pill"
+							onClick={() => {
+								localStorage.lang = ar ? "en" : "ar";
+								language(localStorage.lang);
+							}}
+						>
+							<Globe />
+							<span>{ar ? "EN" : "عربي"}</span>
+						</button>
+					</div>
 				</header>
-				<section>
-					<h1>{t("Private workspace", "مساحة عمل خاصة")}</h1>
-					<SignInNotice t={t} />
-					<p>
-						{user.isPending
-							? t("Loading…", "تحميل…")
-							: user.error?.message === "login"
-								? t(
-										"Use the Google account authorized by your company.",
-										"استخدم حساب جوجل المعتمد من شركتك.",
-									)
-								: t(
-										"Service unavailable. Please retry.",
-										"الخدمة غير متاحة. حاول مجددًا.",
-									)}
+				<div className="login-stage">
+					<section className="login-card">
+						<div className="login-badge">
+							<ShieldCheck />
+							<span>{t("Authorized Access", "وصول معتمد")}</span>
+						</div>
+						<div className="login-emblem" aria-hidden="true">
+							<Building2 />
+						</div>
+						<h1>{t("Private workspace", "مساحة عمل خاصة")}</h1>
+						<SignInNotice t={t} />
+						<p
+							className={isUnavailable ? "login-status error" : "login-status"}
+						>
+							{user.isPending
+								? t("Checking your session…", "جارٍ التحقق من الجلسة…")
+								: user.error?.message === "login"
+									? t(
+											"Use the Google account authorized by your company to access your executive briefing, schedule, and messages.",
+											"استخدم حساب جوجل المعتمد من شركتك للوصول إلى الموجز التنفيذي، جدولك، ورسائلك.",
+										)
+									: t(
+											"Service unavailable. Please retry in a moment.",
+											"الخدمة غير متاحة حاليًا. حاول مجددًا بعد قليل.",
+										)}
+						</p>
+						<a className="primary google-btn" href="/api/v1/login">
+							<svg
+								className="google-mark"
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+							>
+								<path
+									fill="#4285F4"
+									d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
+								/>
+								<path
+									fill="#34A853"
+									d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.29v3.09A12 12 0 0 0 12 24Z"
+								/>
+								<path
+									fill="#FBBC05"
+									d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.09Z"
+								/>
+								<path
+									fill="#EA4335"
+									d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09c.95-2.84 3.6-4.95 6.72-4.95Z"
+								/>
+							</svg>
+							<span>{t("Sign in with Google", "تسجيل الدخول مع جوجل")}</span>
+						</a>
+						<div className="login-highlights">
+							<span>
+								<CalendarDays />
+								{t("Schedule", "الجدول")}
+							</span>
+							<span>
+								<Sparkles />
+								{t("AI Briefings", "موجز ذكي")}
+							</span>
+							<span>
+								<Lock />
+								{t("Private SSO", "دخول آمن")}
+							</span>
+						</div>
+					</section>
+					<p className="login-foot">
+						{t(
+							"Protected by company-managed Google Workspace authentication.",
+							"محمي بواسطة مصادقة Google Workspace المُدارة من شركتك.",
+						)}
 					</p>
-					<a className="primary" href="/api/v1/login">
-						{t("Sign in with Google", "تسجيل الدخول مع جوجل")}
-					</a>
-				</section>
+				</div>
 			</div>
 		);
+	}
 	const preview = me.role === "admin" && path === "owner-preview";
 	const ownerSetup = me.role === "admin" && path === "owner-setup";
 	const admin = me.role === "admin" && !preview;
@@ -304,9 +381,10 @@ function App() {
 									me={me}
 									refresh={refresh}
 								/>
-								<section className="row">
+								<section className="row settings-footer">
 									<button
 										type="button"
+										className="btn-secondary"
 										onClick={() => {
 											localStorage.theme =
 												document.documentElement.classList.toggle("dark")
@@ -319,6 +397,7 @@ function App() {
 									</button>
 									<button
 										type="button"
+										className="btn-danger"
 										onClick={async () => {
 											await request("logout", {});
 											channel?.postMessage("logout");
@@ -332,8 +411,37 @@ function App() {
 								</section>
 							</>
 						) : path === "more" ? (
-							<section className="more">
-								{links(admin ? [10, 4, 5, 6, 7, 11, 8] : [4, 5, 6, 7, 11, 8])}
+							<section className="more menu-sheet">
+								<div className="menu-sheet-head">
+									<h1>{t("Menu", "القائمة")}</h1>
+									<a
+										href="#home"
+										className="menu-sheet-close"
+										aria-label={t("Close", "إغلاق")}
+									>
+										<X />
+									</a>
+								</div>
+								<div className="menu-sheet-list">
+									{(admin ? [10, 4, 5, 6, 7, 11, 8] : [4, 5, 6, 7, 11, 8]).map(
+										(i) => {
+											const [key, label, Icon] = nav[i];
+											return (
+												<a
+													key={key}
+													href={"#" + key}
+													className="menu-sheet-item"
+												>
+													<span className="menu-sheet-icon">
+														<Icon />
+													</span>
+													<span className="menu-sheet-label">{label}</span>
+													<ChevronRight className="menu-sheet-arrow" />
+												</a>
+											);
+										},
+									)}
+								</div>
 							</section>
 						) : (
 							<Records key={path} path={path} t={t} me={me} refresh={refresh} />
@@ -605,7 +713,7 @@ function Dashboard({
 				<a href="#assistant">
 					<Sparkles />
 					{admin
-						? t("Assistant search & Gemini test", "بحث المساعد واختبار جيميني")
+						? t("Assistant search & AI tests", "بحث المساعد واختبار النماذج")
 						: t("Search your workspace", "ابحث في مساحة العمل")}
 					<ChevronRight />
 				</a>

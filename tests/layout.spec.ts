@@ -206,6 +206,14 @@ for (const role of ["admin", "owner"] as const)
 			await page.locator('nav a[href="#more"]').click();
 			await page.locator('.more a[href="#assistant"]').click();
 			await expect(page.getByRole("searchbox")).toBeVisible();
+			const provider = page.getByLabel("AI provider");
+			await provider.selectOption("claude");
+			await expect(
+				page.getByRole("button", { name: "Test with synthetic data" }),
+			).toBeDisabled();
+			await provider.selectOption("grok");
+			await expect(page.getByText(/0.0038/)).toBeVisible();
+			await provider.selectOption("gemini");
 			await page.screenshot({
 				path: "test-results/assistant.png",
 				fullPage: true,

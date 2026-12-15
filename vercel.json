@@ -12,12 +12,13 @@
       "destination": "/api"
     }
   ],
-  "crons": [
-    {
+  "schedules": {
+    "background-sync": {
+      "schedule": "*/15 * * * *",
       "path": "/api/v1/cron",
-      "schedule": "*/5 * * * *"
+      "requestMethod": "GET"
     }
-  ],
+  },
   "headers": [
     {
       "source": "/(.*)",

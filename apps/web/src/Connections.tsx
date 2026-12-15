@@ -51,17 +51,18 @@ export function Connections({ t }: { t: T }) {
 		}
 	}
 	return (
-		<div>
-			<p>
+		<div className="connections-box">
+			<p className="page-note">
 				{t(
 					"Read-only imports. Only you can see imported content.",
 					"استيراد للقراءة فقط. المحتوى المستورد متاح لك وحدك.",
 				)}
 			</p>
 			{["gmail", "calendar", "send"].map((k) => (
-				<div key={k}>
+				<div key={k} className="connection-card">
 					<button
 						type="button"
+						className="btn-secondary"
 						disabled={busy}
 						onClick={() => act("connect", k)}
 					>
@@ -75,13 +76,16 @@ export function Connections({ t }: { t: T }) {
 					{q.data
 						?.filter((a) => a.provider === k)
 						.map((a) => (
-							<div key={a.id}>
-								{a.address} · {a.status}{" "}
-								{a.synced && new Date(a.synced).toLocaleString()}
+							<div key={a.id} className="connection-account">
+								<span className="connection-meta">
+									{a.address} · {a.status}{" "}
+									{a.synced && new Date(a.synced).toLocaleString()}
+								</span>
 								{a.status !== "revoked" && (
-									<div className="row">
+									<div className="row connection-actions">
 										<button
 											type="button"
+											className="btn-secondary"
 											hidden={k === "send"}
 											disabled={busy}
 											onClick={() => act(a.id + "/sync", k)}
@@ -110,6 +114,7 @@ export function Connections({ t }: { t: T }) {
 										)}
 										<button
 											type="button"
+											className="btn-danger"
 											disabled={busy}
 											onClick={() => act(a.id + "/disconnect", k)}
 										>

@@ -18,8 +18,8 @@ export function Meta({ t }: { t: T }) {
 	const [msg, set] = useState("");
 	const connected = q.data?.account?.status === "authorized";
 	return (
-		<div>
-			<p>
+		<div className="connection-card">
+			<p className="connection-meta">
 				WhatsApp ·{" "}
 				{q.error
 					? t("Unavailable", "غير متاح")
@@ -30,6 +30,7 @@ export function Meta({ t }: { t: T }) {
 			{q.data?.enabled && (
 				<button
 					type="button"
+					className={connected ? "btn-danger" : "btn-secondary"}
 					onClick={async () => {
 						if (
 							!confirm(
