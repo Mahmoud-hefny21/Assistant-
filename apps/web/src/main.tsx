@@ -38,11 +38,15 @@ import "./style.css";
 import { SignInNotice } from "./SignInNotice";
 import { Feedback, Skeleton } from "./Feedback";
 import { midnight } from "../../../packages/shared/day";
-document.documentElement.classList.toggle("dark",localStorage.theme==="dark");
+document.documentElement.classList.toggle(
+	"dark",
+	localStorage.theme === "dark",
+);
 const Settings = lazy(() =>
 	import("./Settings").then((m) => ({ default: m.Settings })),
 );
 const Records = lazy(() => import("./Records"));
+const Operations = lazy(() => import("./Operations"));
 const cache = new QueryClient({
 	defaultOptions: { queries: { retry: false, staleTime: 15000 } },
 });
@@ -97,10 +101,14 @@ function App() {
 	}, [ar]);
 	useEffect(() => {
 		const go = (event: HashChangeEvent) => {
-			if (document.querySelector('[data-dirty="true"]') &&
-				!confirm(document.documentElement.lang === "ar"
-					? "مغادرة الصفحة وتجاهل التعديلات غير المحفوظة؟"
-					: "Discard unsaved changes and leave?")) {
+			if (
+				document.querySelector('[data-dirty="true"]') &&
+				!confirm(
+					document.documentElement.lang === "ar"
+						? "مغادرة الصفحة وتجاهل التعديلات غير المحفوظة؟"
+						: "Discard unsaved changes and leave?",
+				)
+			) {
 				history.replaceState(null, "", event.oldURL);
 				return;
 			}
@@ -244,7 +252,7 @@ function App() {
 					)}
 				</header>
 				<main>
-					<Suspense fallback={<p>{t("Loading…", "تحميل…")}</p>}>
+					<Suspense fallback={<Skeleton t={t} />}>
 						{preview ? (
 							<>
 								<section className="owner-preview">
@@ -266,11 +274,14 @@ function App() {
 							</>
 						) : path === "home" ? (
 							<Home t={t} me={me} />
-						) : path === "settings" || ownerSetup ? (
+						) : path === "operations" && admin ? (
+							<Operations t={t} me={me} refresh={refresh} />
+						) : path === "settings" || ownerSetup || path === "connections" ? (
 							<>
 								<Settings
 									key={path}
 									ownerSetup={ownerSetup}
+									connections={path === "connections"}
 									t={t}
 									me={me}
 									refresh={refresh}
@@ -279,7 +290,10 @@ function App() {
 									<button
 										type="button"
 										onClick={() => {
-											localStorage.theme=document.documentElement.classList.toggle("dark")?"dark":"light";
+											localStorage.theme =
+												document.documentElement.classList.toggle("dark")
+													? "dark"
+													: "light";
 										}}
 									>
 										<Moon />
@@ -315,7 +329,7 @@ function App() {
 }
 type HomeData = {
 	decisions: Entry[];
-	replies: (Entry & {sender:string})[];
+	replies: (Entry & { sender: string })[];
 	counts: Record<string, number>;
 	agenda: Entry[];
 	tasks: Entry[];
@@ -328,7 +342,9 @@ function Home({ me, t }: { me: Me; t: T }) {
 	const zone = me.timezone;
 	const now = new Date();
 	const date = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(now);
-	const tomorrow=new Date(Date.parse(date)+86400000).toISOString().slice(0,10);
+	const tomorrow = new Date(Date.parse(date) + 86400000)
+		.toISOString()
+		.slice(0, 10);
 	const {
 		data: d,
 		isPending,
@@ -337,17 +353,14 @@ function Home({ me, t }: { me: Me; t: T }) {
 		queryKey: ["home", date, zone],
 		queryFn: () =>
 			request<HomeData>(
-				"home?from=" +
-					midnight(date,zone) +
-					"&to=" +
-					midnight(tomorrow,zone),
+				"home?from=" + midnight(date, zone) + "&to=" + midnight(tomorrow, zone),
 			),
 	});
 	if (!d)
 		return (
 			<section>
 				{isPending ? (
-					<Skeleton t={t}/>
+					<Skeleton t={t} />
 				) : (
 					<button type="button" onClick={() => refetch()}>
 						{t("Retry", "إعادة المحاولة")}
@@ -369,7 +382,8 @@ function Dashboard({
 	data?: HomeData;
 }) {
 	const d: HomeData = data ?? {
-		decisions:[],replies:[],
+		decisions: [],
+		replies: [],
 		counts: {},
 		agenda: [],
 		tasks: [],
@@ -418,12 +432,32 @@ function Dashboard({
 				) : (
 					<Mail />
 				)}
-				<span>{r.title}
-				{["task","request"].includes(r.kind) && <small className={r.start && Date.parse(r.start)<Date.now()?"due-late":undefined}>
-				{r.priority===3?t("Urgent · ","عاجل · "):""}
-				{r.start && (Date.parse(r.start)<Date.now()?t("Overdue · ","متأخر · "):"")}
-				{r.start ? new Date(r.start).toLocaleString(t("en","ar"),{timeZone:zone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):t("No due date","بدون موعد")}
-				</small>}
+				<span>
+					{r.title}
+					{["task", "request"].includes(r.kind) && (
+						<small
+							className={
+								r.start && Date.parse(r.start) < Date.now()
+									? "due-late"
+									: undefined
+							}
+						>
+							{r.priority === 3 ? t("Urgent · ", "عاجل · ") : ""}
+							{r.start &&
+								(Date.parse(r.start) < Date.now()
+									? t("Overdue · ", "متأخر · ")
+									: "")}
+							{r.start
+								? new Date(r.start).toLocaleString(t("en", "ar"), {
+										timeZone: zone,
+										month: "short",
+										day: "numeric",
+										hour: "numeric",
+										minute: "2-digit",
+									})
+								: t("No due date", "بدون موعد")}
+						</small>
+					)}
 				</span>
 				<ChevronRight />
 			</a>
@@ -463,10 +497,31 @@ function Dashboard({
 					<ChevronRight />
 				</a>
 			</section>
-			{(d.decisions.length>0 || d.replies.length>0) && <section className="decision-list">
-				{d.decisions.length>0 && <><h2>{t("Awaiting your decision","بانتظار قرارك")}</h2>{list(d.decisions)}</>}
-				{d.replies.length>0 && <><h2>{t("Replies to review","ردود للمراجعة")}</h2>{d.replies.map(r=><a className="line" key={r.id} href={"#view/"+r.id}><Mail/><span>{r.sender}<small>{r.title}</small></span><ChevronRight/></a>)}</>}
-			</section>}
+			{(d.decisions.length > 0 || d.replies.length > 0) && (
+				<section className="decision-list">
+					{d.decisions.length > 0 && (
+						<>
+							<h2>{t("Awaiting your decision", "بانتظار قرارك")}</h2>
+							{list(d.decisions)}
+						</>
+					)}
+					{d.replies.length > 0 && (
+						<>
+							<h2>{t("Replies to review", "ردود للمراجعة")}</h2>
+							{d.replies.map((r) => (
+								<a className="line" key={r.id} href={"#view/" + r.id}>
+									<Mail />
+									<span>
+										{r.sender}
+										<small>{r.title}</small>
+									</span>
+									<ChevronRight />
+								</a>
+							))}
+						</>
+					)}
+				</section>
+			)}
 			<div className="pair">
 				<section>
 					<h2>
@@ -534,6 +589,11 @@ function Dashboard({
 			</section>
 			{admin && (
 				<section>
+					<a className="line" href="#operations">
+						<Settings2 />
+						<span>{t("Operations", "مركز الإدارة")}</span>
+						<ChevronRight />
+					</a>
 					<a className="line" href="#owner-preview">
 						<UserCircle />
 						<span>

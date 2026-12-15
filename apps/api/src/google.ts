@@ -113,7 +113,7 @@ google.get("/google/callback", async (req, res) => {
 		create: { ...identity, secret, status: "authorized" },
 		update: { secret, status: "authorized" },
 	});
-	res.redirect("/#settings");
+	res.redirect("/#connections");
 });
 export function messageText(part: MailPart): string {
 	return [

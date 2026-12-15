@@ -46,6 +46,22 @@ for (const role of ["admin", "owner"] as const)
 		await expect(page.getByText("Quick actions")).toBeVisible();
 		const preview = page.locator('a[href="#owner-preview"]');
 		if (role === "admin") {
+			await page.locator('.dashboard a[href="#operations"]').click();
+			await expect(page.locator(".operations")).toContainText(
+				"Services and sync",
+			);
+			await page.setViewportSize({ width: 320, height: 760 });
+			await page.locator(".bar button").click();
+			await expect(page.locator(".operations")).toContainText("مركز الإدارة");
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBeLessThanOrEqual(320);
+			await page.locator(".bar button").click();
+			await page.locator('.operations a[href="#connections"]').click();
+			await expect(
+				page.getByRole("button", { name: "Connect Gmail", exact: true }),
+			).toBeVisible();
+			await page.locator(".brand").click();
 			await preview.click();
 			await expect(page.locator(".dashboard[inert]")).toBeVisible();
 			await expect(page.locator(".summary")).toContainText("Requests");
@@ -64,6 +80,7 @@ for (const role of ["admin", "owner"] as const)
 			await page.locator(".brand").click();
 		} else {
 			await expect(preview).toHaveCount(0);
+			await expect(page.locator('a[href="#operations"]')).toHaveCount(0);
 		}
 		await page.locator(".quick a").nth(1).click();
 		const toast = page.locator(".feedback-toast");

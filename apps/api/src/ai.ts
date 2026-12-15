@@ -215,10 +215,20 @@ ai.post("/analysis", async (req, res) => {
 		});
 		res.json({ count: result.proposals.length, tokens });
 	} catch (error) {
-		await db.analysis.update({
-			where: { id: job.id },
-			data: { state: "failed" },
-		});
+		await db.$transaction([
+			db.analysis.update({
+				where: { id: job.id },
+				data: { state: "failed" },
+			}),
+			db.audit.create({
+				data: {
+					userId: u.id,
+					action: "analysis_failed",
+					request: job.id,
+					target: source?.id ?? "fixture",
+				},
+			}),
+		]);
 		throw error;
 	}
 });

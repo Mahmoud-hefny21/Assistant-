@@ -7,11 +7,13 @@ import { request, type Me, type T } from "./client";
 import type { Setup } from "../../../packages/shared/settings";
 export function Settings({
 	ownerSetup = false,
+	connections = false,
 	me,
 	t,
 	refresh,
 }: {
 	ownerSetup?: boolean;
+	connections?: boolean;
 	me: Me;
 	t: T;
 	refresh: () => void;
@@ -24,7 +26,11 @@ export function Settings({
 		JSON.stringify(config) !== JSON.stringify(savedConfig) ||
 		JSON.stringify(own) !== JSON.stringify(savedProfile);
 	const [step, go] = useState(
-		ownerSetup && me.config ? 1 : (me.config?.step ?? 6),
+		connections && me.config
+			? 2
+			: ownerSetup && me.config
+				? 1
+				: (me.config?.step ?? 6),
 	);
 	const [message, report] = useState("");
 	const [busy, wait] = useState(false);
@@ -154,7 +160,10 @@ export function Settings({
 	}
 	return (
 		<section>
-			<a href="#trash">{t("Trash", "المحذوفات")}</a>
+			<div className="row">
+				{config && <a href="#operations">{t("Operations", "مركز الإدارة")}</a>}
+				<a href="#trash">{t("Trash", "المحذوفات")}</a>
+			</div>
 			<div className="tabs">
 				{sections.map(
 					(s, i) =>

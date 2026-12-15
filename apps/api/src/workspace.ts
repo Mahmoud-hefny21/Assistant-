@@ -95,6 +95,14 @@ workspace.put("/profile", async (req, res) => {
 			where: { id: u.id },
 			data: { profile: data, name: data.name },
 		});
+		await tx.audit.create({
+			data: {
+				userId: u.id,
+				action: "profile",
+				request: res.get("X-Request-ID")!,
+				target: "profile",
+			},
+		});
 		if (u.role === "owner") {
 			const settings = await tx.setup.findUniqueOrThrow({ where: { id: 1 } });
 			await tx.setup.update({
@@ -116,4 +124,6 @@ import { outbound } from "./send.ts";
 import { push } from "./push.ts";
 import { meta } from "./meta.ts";
 import { chat } from "./import.ts";
+import { operations } from "./operations.ts";
+workspace.use(operations);
 workspace.use(records, google, ai, documents, outbound, push, chat, meta);

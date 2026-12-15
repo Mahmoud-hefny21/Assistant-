@@ -80,7 +80,10 @@ export function Review({
 				confirmed: action === "approved",
 			});
 			notify(t("Decision saved", "تم حفظ القرار"));
-			flushSync(()=>{rename(r.title);edit(r.body)});
+			flushSync(() => {
+				rename(r.title);
+				edit(r.body);
+			});
 			refresh();
 			location.hash = "proposal";
 		} catch {
@@ -98,8 +101,25 @@ export function Review({
 			<p>
 				{r.state} · {r.meta.type} · {r.meta.confidence} · {r.meta.change}
 			</p>
+			<h2>{t("Source evidence", "الدليل من المصدر")}</h2>
 			<blockquote>{r.meta.evidence}</blockquote>
-			<p>{String(r.meta.uncertainties)}</p>
+			{r.meta.summary && <p>{r.meta.summary}</p>}
+			{Array.isArray(r.meta.uncertainties) &&
+				r.meta.uncertainties.length > 0 && (
+					<p className="due-late">
+						{t("Needs clarification", "يحتاج إلى توضيح")} ·{" "}
+						{r.meta.uncertainties.join(" · ")}
+					</p>
+				)}
+			{(title !== r.title || body !== r.body) && (
+				<details>
+					<summary>
+						{t("Compare original proposal", "مقارنة بالمقترح الأصلي")}
+					</summary>
+					<strong>{r.title}</strong>
+					<p>{r.body}</p>
+				</details>
+			)}
 			<p>
 				{r.start} {r.end}
 			</p>

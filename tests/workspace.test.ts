@@ -45,6 +45,54 @@ test("setup persists, rejects stale changes, role violations and CSRF", async ()
 		expect((await save()).status).toBe(200);
 		expect((await save()).status).toBe(409);
 		const owner = await db.user.findUniqueOrThrow({ where: { role: "owner" } });
+		const privateAccount = await db.account.create({
+			data: {
+				userId: owner.id,
+				provider: "gmail",
+				address: "never-disclose@example.test",
+				status: "error",
+				secret: "private-credential",
+			},
+		});
+		const ownerSession = hash(randomUUID());
+		await db.session.create({
+			data: {
+				userId: owner.id,
+				hash: ownerSession,
+				expires: new Date(Date.now() + 60000),
+			},
+		});
+		const operations = () => fetch(base + "operations", { headers });
+		const snapshot = await (await operations()).json();
+		expect(snapshot.accounts).toContainEqual({
+			provider: "gmail",
+			status: "error",
+			synced: null,
+			mine: false,
+		});
+		expect(snapshot.sessions).toBeGreaterThan(0);
+		for (const hidden of [
+			privateAccount.id,
+			privateAccount.address,
+			privateAccount.secret,
+			ownerSession,
+		])
+			expect(JSON.stringify(snapshot)).not.toContain(hidden);
+		const endSessions = (id: string) =>
+			fetch(base + "operations/end-sessions", {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ id, confirm: "end" }),
+			});
+		expect((await endSessions(admin.id)).status).toBe(404);
+		expect((await endSessions(owner.id)).status).toBe(200);
+		expect(
+			await db.session.findUnique({ where: { hash: ownerSession } }),
+		).toBeNull();
+		expect((await (await operations()).json()).history[0].action).toBe(
+			"end_sessions",
+		);
+		await db.account.delete({ where: { id: privateAccount.id } });
 		const start = new Date("2042-01-03T10:00Z"),
 			end = new Date(+start + 3600000);
 		const values = {
@@ -85,6 +133,8 @@ test("setup persists, rejects stale changes, role violations and CSRF", async ()
 			data: { userId: owner.id },
 		});
 		expect((await save()).status).toBe(403);
+		expect((await operations()).status).toBe(403);
+		expect((await endSessions(owner.id)).status).toBe(403);
 		expect((await move(4, "restore")).status).toBe(404);
 		expect(
 			(await (await fetch(base + "trash", { headers })).json()).rows,
