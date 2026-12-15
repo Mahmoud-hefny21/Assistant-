@@ -4,15 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import { Plus } from "lucide-react";
+import { midnight } from "../../../packages/shared/day";
+import { Skeleton } from "./Feedback";
 export function Agenda({ t, zone }: { t: T; zone: string }) {
 	const day = (s: Date) =>
 		new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(s);
 	const [date, set] = useState(day(new Date()));
 	const [mode, view] = useState("agenda");
-	const midnight = (d: Date) => {
-		const local = new Date(d.toLocaleString("en-US", { timeZone: zone }));
-		return new Date(2 * d.getTime() - local.getTime());
-	};
 	const start = new Date(date + "T00:00:00Z");
 	if (mode === "month") start.setUTCDate(1);
 	if (mode === "week") start.setUTCDate(start.getUTCDate() - start.getUTCDay());
@@ -31,9 +29,9 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 				limited: boolean;
 			}>(
 				"agenda?from=" +
-					midnight(start).toISOString() +
+					midnight(start.toISOString().slice(0, 10), zone) +
 					"&to=" +
-					midnight(end).toISOString(),
+					midnight(end.toISOString().slice(0, 10), zone),
 			),
 	});
 	const local = (s: string) =>
@@ -107,7 +105,7 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 			{result.error ? (
 				<p role="alert">{t("Unavailable", "غير متاح")}</p>
 			) : result.isPending ? (
-				<p>…</p>
+				<Skeleton t={t} />
 			) : rows.length ? (
 				rows.map((r) =>
 					"id" in r ? (

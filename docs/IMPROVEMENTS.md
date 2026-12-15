@@ -11,3 +11,4 @@ Work in order. Each gate requires lint, TypeScript, isolated PostgreSQL tests, p
 
 Recovery never purges evidence, revokes remote data, retries uncertain deliveries or changes another person's account.
 - Gate 1 passed. Six migrations on isolated PostgreSQL, 15 tests, lint, typecheck, build and 3 Chrome workflows. Fixed failed navigation guard test. Verified rollback on meeting overlap and denial for other users. Migration 006 applied on Neon. Undo covers trash and restoration of authored local records only.
+- Gate 2 passed. 16 tests, lint, typecheck, production build and 3 Chrome workflows. Both roles at eight widths in English and Arabic. Verified privacy of reply drafts and requests, approval filtering, Arabic mixed search, task filters, event times and saved theme. Initial JS gzip 90.73 kB. Follow-ups use linked unsent drafts only.

@@ -70,3 +70,62 @@
 		}
 	}
 }
+.skeleton {
+	display: grid;
+	gap: 14px;
+	padding: 14px 0;
+}
+.skeleton i {
+	height: 14px;
+	border-radius: 8px;
+	background: var(--line);
+}
+.skeleton i:first-child {
+	width: 46%;
+}
+.skeleton i:last-child {
+	width: 70%;
+}
+.dark .quick a {
+	background: #1d3652;
+	color: #bfdbfe;
+}
+.dark .quick a:nth-child(2) {
+	background: #143d39;
+	color: #a7f3d0;
+}
+.dark .quick a:nth-child(3) {
+	background: #352e54;
+	color: #ddd6fe;
+}
+.dark .quick a:last-child {
+	background: #44331e;
+	color: #fde68a;
+}
+.dark .brief svg,
+.dark .ask svg {
+	color: #c4b5fd;
+}
+.dark :is(input, select, textarea) {
+	color: var(--ink);
+}
+.due-late {
+	color: #b91c1c;
+	font-weight: 600;
+}
+.dark .due-late {
+	color: #fca5a5;
+}
+.dashboard .line span {
+	overflow-wrap: anywhere;
+}
+.dashboard .line small {
+	display: block;
+}
+.decision-list h2 {
+	margin-bottom: 4px;
+}
+.decision-list h2:not(:first-child) {
+	border-top: 1px solid var(--line);
+	padding-top: 12px;
+}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Skeleton } from "./Feedback";
 import { useQuery } from "@tanstack/react-query";
 import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
@@ -43,7 +44,7 @@ export function Reports({ t, zone }: { t: T; zone: string }) {
 			{q.error ? (
 				<p role="alert">{t("Report unavailable", "التقرير غير متاح")}</p>
 			) : q.isPending ? (
-				<p>…</p>
+				<Skeleton t={t} />
 			) : (
 				(
 					[

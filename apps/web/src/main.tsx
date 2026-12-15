@@ -36,7 +36,9 @@ import { request, type Me, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import "./style.css";
 import { SignInNotice } from "./SignInNotice";
-import { Feedback } from "./Feedback";
+import { Feedback, Skeleton } from "./Feedback";
+import { midnight } from "../../../packages/shared/day";
+document.documentElement.classList.toggle("dark",localStorage.theme==="dark");
 const Settings = lazy(() =>
 	import("./Settings").then((m) => ({ default: m.Settings })),
 );
@@ -276,9 +278,9 @@ function App() {
 								<section className="row">
 									<button
 										type="button"
-										onClick={() =>
-											document.documentElement.classList.toggle("dark")
-										}
+										onClick={() => {
+											localStorage.theme=document.documentElement.classList.toggle("dark")?"dark":"light";
+										}}
 									>
 										<Moon />
 										{t("Theme", "المظهر")}
@@ -312,6 +314,8 @@ function App() {
 	);
 }
 type HomeData = {
+	decisions: Entry[];
+	replies: (Entry & {sender:string})[];
 	counts: Record<string, number>;
 	agenda: Entry[];
 	tasks: Entry[];
@@ -324,9 +328,7 @@ function Home({ me, t }: { me: Me; t: T }) {
 	const zone = me.timezone;
 	const now = new Date();
 	const date = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(now);
-	const local = new Date(now.toLocaleString("en-US", { timeZone: zone }));
-	const utc = new Date(now.toLocaleString("en-US", { timeZone: "UTC" }));
-	const start = Date.parse(date) + utc.getTime() - local.getTime();
+	const tomorrow=new Date(Date.parse(date)+86400000).toISOString().slice(0,10);
 	const {
 		data: d,
 		isPending,
@@ -336,16 +338,16 @@ function Home({ me, t }: { me: Me; t: T }) {
 		queryFn: () =>
 			request<HomeData>(
 				"home?from=" +
-					new Date(start).toISOString() +
+					midnight(date,zone) +
 					"&to=" +
-					new Date(start + 86400000).toISOString(),
+					midnight(tomorrow,zone),
 			),
 	});
 	if (!d)
 		return (
 			<section>
 				{isPending ? (
-					t("Loading…", "تحميل…")
+					<Skeleton t={t}/>
 				) : (
 					<button type="button" onClick={() => refetch()}>
 						{t("Retry", "إعادة المحاولة")}
@@ -367,6 +369,7 @@ function Dashboard({
 	data?: HomeData;
 }) {
 	const d: HomeData = data ?? {
+		decisions:[],replies:[],
 		counts: {},
 		agenda: [],
 		tasks: [],
@@ -415,7 +418,13 @@ function Dashboard({
 				) : (
 					<Mail />
 				)}
-				<span>{r.title}</span>
+				<span>{r.title}
+				{["task","request"].includes(r.kind) && <small className={r.start && Date.parse(r.start)<Date.now()?"due-late":undefined}>
+				{r.priority===3?t("Urgent · ","عاجل · "):""}
+				{r.start && (Date.parse(r.start)<Date.now()?t("Overdue · ","متأخر · "):"")}
+				{r.start ? new Date(r.start).toLocaleString(t("en","ar"),{timeZone:zone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):t("No due date","بدون موعد")}
+				</small>}
+				</span>
 				<ChevronRight />
 			</a>
 		));
@@ -454,6 +463,10 @@ function Dashboard({
 					<ChevronRight />
 				</a>
 			</section>
+			{(d.decisions.length>0 || d.replies.length>0) && <section className="decision-list">
+				{d.decisions.length>0 && <><h2>{t("Awaiting your decision","بانتظار قرارك")}</h2>{list(d.decisions)}</>}
+				{d.replies.length>0 && <><h2>{t("Replies to review","ردود للمراجعة")}</h2>{d.replies.map(r=><a className="line" key={r.id} href={"#view/"+r.id}><Mail/><span>{r.sender}<small>{r.title}</small></span><ChevronRight/></a>)}</>}
+			</section>}
 			<div className="pair">
 				<section>
 					<h2>

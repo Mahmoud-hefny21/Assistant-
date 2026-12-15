@@ -9,7 +9,8 @@ import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
 import { Related } from "./Related";
 import { Analyze, Review } from "./Review";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { Skeleton } from "./Feedback";
 import { EditStatus, notify } from "./Feedback";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus, ChevronRight, Lock } from "lucide-react";
@@ -20,6 +21,12 @@ export default function Records(props: Props) {
 	const { path, t, me, refresh } = props;
 	const [page, id] = path.split("/");
 	const [q, set] = useState("");
+	const [term, searchFor] = useState("");
+	const [category, choose] = useState("");
+	useEffect(() => {
+		const timer = setTimeout(() => searchFor(q.trim()), 220);
+		return () => clearTimeout(timer);
+	}, [q]);
 	const [filter, filterBy] = useState("");
 	const hub = [
 		"contact",
@@ -63,7 +70,7 @@ export default function Records(props: Props) {
 			>("alerts"),
 	});
 	const list = useInfiniteQuery({
-		queryKey: ["list", kind, q],
+		queryKey: ["list", kind, term, category, filter],
 		initialPageParam: "",
 		enabled: !["view", "new", "alerts", "event", "report", "trash"].includes(
 			page,
@@ -71,21 +78,15 @@ export default function Records(props: Props) {
 		getNextPageParam: (r: { rows: Entry[]; next: string | null }) => r.next,
 		queryFn: ({ pageParam }) =>
 			request<{ rows: Entry[]; next: string | null }>("search", {
-				...(search ? {} : { kind }),
-				q,
+				kind: search ? category || undefined : kind,
+				q: term,
+				filter: filter || undefined,
 				...(pageParam ? { cursor: pageParam } : {}),
 			}),
 	});
-	const rows =
-		list.data?.pages
-			.flatMap((p) => p.rows)
-			.filter(
-				(r) =>
-					!filter ||
-					(filter === "mine" ? r.assignee === me.id : r.state === filter),
-			) || [];
+	const rows = list.data?.pages.flatMap((p) => p.rows) || [];
 	const empty = <p>{t("Nothing here yet", "لا توجد عناصر")}</p>;
-	const loading = <p>{t("Loading…", "تحميل…")}</p>;
+	const loading = <Skeleton t={t} />;
 	const error = (
 		<p role="alert">
 			{t("Unavailable or access denied", "غير متاح أو غير مصرح")}
@@ -183,8 +184,8 @@ export default function Records(props: Props) {
 			{page === "assistant" && (
 				<p>
 					{t(
-						"Gemini is paused. Search authorized sources locally.",
-						"جيميني متوقف. ابحث محليًا في المصادر المصرح بها.",
+						"Search your authorized sources without sending this query to Gemini.",
+						"ابحث في المصادر المصرح بها دون إرسال البحث إلى جيميني.",
 					)}
 				</p>
 			)}
@@ -193,13 +194,50 @@ export default function Records(props: Props) {
 				aria-label={t("Search", "بحث")}
 				placeholder={t("Search…", "بحث…")}
 				value={q}
+				maxLength={150}
 				onChange={(e) => set(e.target.value)}
 			/>
+			{search && (
+				<label>
+					{t("Record type", "نوع السجل")}
+					<select value={category} onChange={(e) => choose(e.target.value)}>
+						<option value="">{t("All types", "كل الأنواع")}</option>
+						{Object.entries(labels)
+							.filter(([k]) => me.role === "admin" || k !== "proposal")
+							.map(([k, l]) => (
+								<option key={k} value={k}>
+									{l}
+								</option>
+							))}
+					</select>
+				</label>
+			)}
+			{kind === "proposal" && (
+				<div className="tabs">
+					{[
+						["", t("All", "الكل")],
+						["pending", t("Pending", "بانتظار المراجعة")],
+						["snoozed", t("Snoozed", "مؤجل")],
+						["approved", t("Approved", "معتمد")],
+						["rejected", t("Rejected", "مرفوض")],
+					].map(([k, label]) => (
+						<button
+							type="button"
+							key={k}
+							aria-pressed={filter === k}
+							onClick={() => filterBy(k)}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+			)}
 			{["task", "request"].includes(kind) && (
 				<div className="tabs">
 					{[
 						["", t("All", "الكل")],
 						["mine", t("Assigned to me", "مسندة إلي")],
+						["overdue", t("Overdue", "متأخرة")],
 						["completed", t("Completed", "مكتملة")],
 					].map(([key, label]) => (
 						<button
@@ -213,7 +251,7 @@ export default function Records(props: Props) {
 					))}
 				</div>
 			)}
-			{list.isPending
+			{list.isPending || term !== q.trim()
 				? loading
 				: list.error
 					? error
@@ -255,6 +293,8 @@ function Editor({
 	const [busy, wait] = useState(false);
 	const [dirty, mark] = useState(false);
 	const initial = useRef("");
+	const revision = useRef(r?.version ?? 0);
+	const [repeat, setRepeat] = useState(false);
 	const capture = useCallback((form: HTMLFormElement | null) => {
 		if (form) initial.current = JSON.stringify([...new FormData(form)]);
 	}, []);
@@ -310,6 +350,15 @@ function Editor({
 		if (busy) return;
 		const f = new FormData(form);
 		const value = (s: string) => String(f.get(s) || "");
+		if (event && Date.parse(value("end")) <= Date.parse(value("start"))) {
+			const problem = t(
+				"End must be after start.",
+				"يجب أن تكون النهاية بعد البداية.",
+			);
+			report(problem);
+			notify(problem, "error");
+			return;
+		}
 		const timestamp = (s: string) =>
 			value(s) ? new Date(value(s)).toISOString() : null;
 		if (
@@ -331,12 +380,12 @@ function Editor({
 				end: timestamp("end"),
 				assignee: value("assignee") || null,
 				parentId: r?.parentId || parent || null,
-				version: r?.version || 0,
+				version: revision.current,
 				repeat: value("repeat")
 					? { frequency: value("repeat"), count: Number(value("count")) }
 					: undefined,
 			});
-			flushSync(()=>mark(false));
+			flushSync(() => mark(false));
 			notify(
 				value("state") === "cancelled"
 					? t("Cancelled successfully", "تم الإلغاء بنجاح")
@@ -426,7 +475,21 @@ function Editor({
 						<input
 							type="datetime-local"
 							name="start"
-							required={event}
+							required={event || repeat}
+							onChange={(e) => {
+								const start = e.currentTarget.value;
+								const end = e.currentTarget.form?.elements.namedItem("end");
+								if (
+									event &&
+									start &&
+									end instanceof HTMLInputElement &&
+									!end.value &&
+									!r
+								)
+									end.value = date(
+										new Date(Date.parse(start) + 3600000).toISOString(),
+									);
+							}}
 							defaultValue={date(r?.start)}
 						/>
 					</label>
@@ -446,7 +509,10 @@ function Editor({
 					<div className="pair">
 						<label>
 							{t("Repeat in Dubai time", "التكرار بتوقيت دبي")}
-							<select name="repeat">
+							<select
+								name="repeat"
+								onChange={(e) => setRepeat(!!e.target.value)}
+							>
 								<option value="">{t("Once", "مرة واحدة")}</option>
 								<option value="daily">{t("Daily", "يومي")}</option>
 								<option value="weekly">{t("Weekly", "أسبوعي")}</option>
@@ -457,6 +523,8 @@ function Editor({
 							<input
 								type="number"
 								name="count"
+								disabled={!repeat}
+								required={repeat}
 								defaultValue={2}
 								min={2}
 								max={26}

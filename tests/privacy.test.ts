@@ -107,6 +107,40 @@ test("busy masking, private search, idempotency, conflict, stale versions and al
 			await admin("home?from=" + start + "&to=" + end)
 		).json();
 		expect(home.busy).toEqual([{ start, end }]);
+		const search = { kind: "event", q: "خَاص Hidden" };
+		expect((await (await owner("search", search)).json()).rows).toHaveLength(1);
+		expect((await (await admin("search", search)).json()).rows).toHaveLength(0);
+		const original = (
+			await (await owner("search", { kind: "message", q: "multiline" })).json()
+		).rows[0];
+		expect(
+			(
+				await owner("items", {
+					...row,
+					kind: "draft",
+					title: "Reply",
+					parentId: original.id,
+					start: null,
+					end: null,
+				})
+			).status,
+		).toBe(200);
+		expect(
+			(
+				await owner("items", {
+					...row,
+					kind: "request",
+					title: "Decision",
+					start: null,
+					end: null,
+				})
+			).status,
+		).toBe(200);
+		const day = "home?from=" + start + "&to=" + end;
+		const mine = await (await owner(day)).json();
+		expect(mine.replies[0].sender).toBe("Sara");
+		expect(mine.decisions[0].title).toBe("Decision");
+		expect(await (await admin(day)).text()).not.toContain("Sara");
 		const series = {
 			...row,
 			title: "Series",

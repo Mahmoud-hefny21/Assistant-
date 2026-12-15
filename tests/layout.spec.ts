@@ -166,4 +166,21 @@ for (const role of ["admin", "owner"] as const)
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(320);
 		expect(errors).toEqual([]);
+		await page.getByRole("button", { name: "Theme", exact: true }).click();
+		await page.reload();
+		await expect(page.locator("html")).toHaveClass(/dark/);
+		await page.goto("/#search");
+		await page.getByLabel("Record type").selectOption("task");
+		await page.getByRole("searchbox").fill("review fixture");
+		await expect(page.locator('a[href^="#view/"]').first()).toContainText(
+			"Contract review",
+		);
+		await page.goto("/#new/event");
+		await page.locator("[name=title]").fill("Time check");
+		await page.locator("[name=start]").fill("2038-05-01T10:00");
+		await expect(page.locator("[name=end]")).toHaveValue("2038-05-01T11:00");
+		await page.locator("[name=end]").fill("2038-05-01T09:00");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(toast).toContainText("End must be after start");
+		expect(errors).toEqual([]);
 	});

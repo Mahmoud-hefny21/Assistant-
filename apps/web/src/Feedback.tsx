@@ -17,6 +17,19 @@ type Notice = {
 	undo?: () => Promise<void>;
 };
 const events = new EventTarget();
+export function Skeleton({ t }: { t: T }) {
+	return (
+		<div
+			className="skeleton"
+			role="status"
+			aria-label={t("Loading", "جارٍ التحميل")}
+		>
+			<i />
+			<i />
+			<i />
+		</div>
+	);
+}
 export function notify(
 	text: string,
 	kind: Notice["kind"] = "success",

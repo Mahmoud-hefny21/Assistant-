@@ -81,10 +81,21 @@ import type { RequestHandler } from "express";
 import { nearName } from "../../../packages/shared/fuzzy.ts";
 const listItems: RequestHandler = async (req, res) => {
 	const u = actor(res);
-	const { kind, q, cursor, parent, from, to } = z
+	const { kind, q, cursor, parent, from, to, filter } = z
 		.object({
 			kind: z.enum(kinds).optional(),
 			q: z.string().max(150).default(""),
+			filter: z
+				.enum([
+					"mine",
+					"completed",
+					"overdue",
+					"pending",
+					"snoozed",
+					"approved",
+					"rejected",
+				])
+				.optional(),
 			cursor: z.uuid().optional(),
 			parent: z.uuid().optional(),
 			from: z.iso.datetime().optional(),
@@ -96,10 +107,22 @@ const listItems: RequestHandler = async (req, res) => {
 		...visible(u),
 		kind,
 		parentId: parent,
-		search: search
-			? { contains: search.replace(/[\\%_]/g, "\\$&") }
+		AND: search
+			? [...new Set(search.split(/\s+/))].map((term) => ({
+					search: { contains: term.replace(/[\\%_]/g, "\\$&") },
+				}))
 			: undefined,
 		start: from ? { gte: from, lt: to } : undefined,
+		...(filter === "mine"
+			? { assignee: u.id }
+			: filter === "overdue"
+				? {
+						start: { lt: new Date() },
+						state: { notIn: ["completed", "cancelled", "declined"] },
+					}
+				: filter
+					? { state: filter }
+					: {}),
 	};
 	if (cursor)
 		ensure(
@@ -131,7 +154,7 @@ const listItems: RequestHandler = async (req, res) => {
 		(!kind || kind === "contact")
 	) {
 		const candidates = await db.item.findMany({
-			where: { ...where, kind: "contact", search: undefined },
+			where: { ...where, kind: "contact", AND: undefined },
 			orderBy: { updated: "desc" },
 			take: 200,
 			omit: {
@@ -290,56 +313,102 @@ records.get("/home", async (req, res) => {
 		priority: true,
 		state: true,
 	};
-	const [counts, agenda, busy, tasks, updates, brief, alerts] =
-		await Promise.all([
-			db.item.groupBy({ by: ["kind"], where: open, _count: true }),
-			db.item.findMany({
-				where: { ...events, ...visible(u) },
-				select: fields,
-				orderBy: { start: "asc" },
-				take: 100,
-			}),
-			db.item.findMany({
-				where: {
-					...events,
-					author: { not: u.id },
-					scope: { not: "shared" },
-					OR: [{ viewerId: null }, { viewerId: { not: u.id } }],
+	const [
+		counts,
+		agenda,
+		busy,
+		tasks,
+		updates,
+		brief,
+		alerts,
+		decisions,
+		replies,
+	] = await Promise.all([
+		db.item.groupBy({ by: ["kind"], where: open, _count: true }),
+		db.item.findMany({
+			where: { ...events, ...visible(u) },
+			select: fields,
+			orderBy: { start: "asc" },
+			take: 100,
+		}),
+		db.item.findMany({
+			where: {
+				...events,
+				author: { not: u.id },
+				scope: { not: "shared" },
+				OR: [{ viewerId: null }, { viewerId: { not: u.id } }],
+			},
+			select: { start: true, end: true },
+			take: 100,
+		}),
+		db.item.findMany({
+			where: { ...open, kind: "task" },
+			orderBy: [{ priority: "desc" }, { start: "asc" }],
+			select: fields,
+			take: 6,
+		}),
+		db.item.findMany({
+			where: {
+				...open,
+				kind: {
+					in:
+						u.role === "admin"
+							? ["message", "note", "proposal"]
+							: ["message", "note"],
 				},
-				select: { start: true, end: true },
-				take: 100,
-			}),
-			db.item.findMany({
-				where: { ...open, kind: { in: ["task", "request"] } },
-				orderBy: [{ priority: "desc" }, { start: "asc" }],
-				select: fields,
-				take: 6,
-			}),
-			db.item.findMany({
-				where: {
-					...open,
-					kind: {
-						in:
-							u.role === "admin"
-								? ["message", "note", "proposal"]
-								: ["message", "note"],
-					},
+			},
+			orderBy: { updated: "desc" },
+			select: fields,
+			take: 5,
+		}),
+		db.item.findFirst({
+			where: {
+				...open,
+				kind: "briefing",
+				updated: { gte: from, lt: to },
+				meta: { path: ["origin"], equals: "approved" },
+			},
+			orderBy: { updated: "desc" },
+			select: { id: true, title: true, body: true },
+		}),
+		db.alert.count({
+			where: { userId: u.id, read: false, item: visible(u) },
+		}),
+		db.item.findMany({
+			where: {
+				...open,
+				kind: "request",
+				state: "open",
+				AND: [{ OR: [{ assignee: u.id }, { assignee: null }] }],
+			},
+			orderBy: [{ priority: "desc" }, { start: "asc" }],
+			take: 4,
+			select: fields,
+		}),
+		db.item.findMany({
+			where: {
+				...open,
+				kind: "draft",
+				state: "open",
+				deliveries: {
+					none: { state: { in: ["running", "accepted", "unknown"] } },
 				},
-				orderBy: { updated: "desc" },
-				select: fields,
-				take: 5,
-			}),
-			db.item.findFirst({
-				where: { ...open, kind: "briefing" },
-				orderBy: { updated: "desc" },
-				select: { id: true, title: true, body: true },
-			}),
-			db.alert.count({
-				where: { userId: u.id, read: false, item: visible(u) },
-			}),
-		]);
+				parent: { ...visible(u), kind: "message" },
+			},
+			orderBy: { updated: "desc" },
+			take: 4,
+			select: { ...fields, parent: { select: { title: true, meta: true } } },
+		}),
+	]);
 	res.json({
 		counts: Object.fromEntries(counts.map((c) => [c.kind, c._count])),
+		decisions,
+		replies: replies.map(({ parent, ...row }) => ({
+			...row,
+			sender: String(
+				(parent?.meta as { sender?: string })?.sender || parent?.title || "",
+			).slice(0, 120),
+		})),
 		agenda,
 		busy,
 		tasks,
