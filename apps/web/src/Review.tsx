@@ -5,11 +5,16 @@ import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 export function Analyze({ t, id }: { t: T; id?: string }) {
 	const [status, set] = useState("");
+	const [busy, wait] = useState(false);
 	return (
 		<div>
 			<button
 				type="button"
+				className="primary"
+				disabled={busy}
 				onClick={async () => {
+					wait(true);
+					set(t("Analyzing…", "جارٍ التحليل…"));
 					try {
 						const r = await request<{ tokens: number; count: number }>(
 							"analysis",
@@ -22,18 +27,31 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 								r.count +
 								" · " +
 								r.tokens +
-								" tokens",
+								t(" tokens", " رمز"),
 						);
 					} catch (e) {
 						notify(
 							t("Analysis blocked or failed", "تعذر إكمال التحليل"),
 							"error",
 						);
+						const reason = (e as Error).message;
 						set(
-							t("Analysis blocked or failed", "التحليل محظور أو تعذر") +
-								" · " +
-								(e as Error).message,
+							reason === "paused"
+								? t(
+										"Check the pause setting, daily limit and free project verification.",
+										"راجع إيقاف التحليل والحد اليومي وتأكيد الخطة المجانية.",
+									)
+								: reason === "limit"
+									? t("Daily limit reached.", "تم بلوغ الحد اليومي.")
+									: reason === "privacy"
+										? t("Privacy approval required.", "موافقة الخصوصية مطلوبة.")
+										: t(
+												"Analysis unavailable. Check Operations.",
+												"تعذر التحليل. راجع مركز الإدارة.",
+											),
 						);
+					} finally {
+						wait(false);
 					}
 				}}
 			>

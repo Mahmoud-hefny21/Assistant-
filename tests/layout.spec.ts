@@ -3,6 +3,9 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { db } from "../apps/api/src/db.ts";
 import { hash } from "../apps/api/src/auth.ts";
+test.beforeEach(async ({ page }) => {
+	page.setDefaultTimeout(9000);
+});
 test("stale callback returns to a safe login page", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 740 });
 	await page.goto("/api/v1/callback?state=stale&code=fixture");
@@ -50,9 +53,17 @@ for (const role of ["admin", "owner"] as const)
 			await expect(page.locator(".operations")).toContainText(
 				"Services and sync",
 			);
+			await page.screenshot({
+				path: "test-results/operations-en.png",
+				fullPage: true,
+			});
 			await page.setViewportSize({ width: 320, height: 760 });
 			await page.locator(".bar button").click();
 			await expect(page.locator(".operations")).toContainText("مركز الإدارة");
+			await page.screenshot({
+				path: "test-results/operations-ar.png",
+				fullPage: true,
+			});
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth),
 			).toBeLessThanOrEqual(320);
@@ -111,6 +122,10 @@ for (const role of ["admin", "owner"] as const)
 		await page.getByLabel("Title").fill("Fixture • Contract review");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
 		await expect(toast).toContainText("Saved successfully");
+		await page.screenshot({
+			path: "test-results/" + role + "-saved.png",
+			animations: "disabled",
+		});
 		await toast.getByRole("button").click();
 		await expect(
 			page.getByText("Fixture • Contract review", { exact: false }).first(),
@@ -120,6 +135,13 @@ for (const role of ["admin", "owner"] as const)
 			page.once("dialog", (d) => d.accept());
 			await page.getByRole("button", { name: "Move to Trash" }).click();
 			await expect(page).toHaveURL(/#trash$/);
+			await expect(
+				page.getByRole("button", { name: "Restore", exact: true }),
+			).toBeVisible();
+			await page.screenshot({
+				path: "test-results/trash.png",
+				animations: "disabled",
+			});
 			await toast.getByRole("button", { name: "Undo" }).click();
 			await expect(toast).toContainText("Restored");
 			await expect(page.getByText("Trash is empty")).toBeVisible();
@@ -178,6 +200,29 @@ for (const role of ["admin", "owner"] as const)
 			await expect(
 				page.getByText("Test data only.", { exact: false }),
 			).toBeVisible();
+			await page.locator('nav a[href="#more"]').click();
+			await page.locator('.more a[href="#operations"]').click();
+			await expect(page.locator(".operations")).toBeVisible();
+			await page.locator('nav a[href="#more"]').click();
+			await page.locator('.more a[href="#assistant"]').click();
+			await expect(page.getByRole("searchbox")).toBeVisible();
+			await page.screenshot({
+				path: "test-results/assistant.png",
+				fullPage: true,
+			});
+			await page
+				.getByRole("button", { name: "Test Gemini with synthetic data" })
+				.click();
+			await expect(page.getByText(/Check the pause setting/)).toBeVisible();
+			await toast.getByRole("button").click();
+			await page.screenshot({
+				path: "test-results/gemini-local.png",
+				fullPage: true,
+			});
+			await page.locator('nav a[href="#more"]').click();
+			await page.locator('.more a[href="#trash"]').click();
+			await expect(page.getByText("Trash is empty")).toBeVisible();
+			await page.locator(".bar a").last().click();
 		}
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
@@ -201,3 +246,152 @@ for (const role of ["admin", "owner"] as const)
 		await expect(toast).toContainText("End must be after start");
 		expect(errors).toEqual([]);
 	});
+
+test("review an internal briefing and show authorized decisions and replies", async ({
+	page,
+	context,
+	baseURL,
+}) => {
+	const admin = await db.user.upsert({
+		where: { role: "admin" },
+		create: { name: "Admin", role: "admin", email: "admin@example.test" },
+		update: {},
+	});
+	const owner = await db.user.upsert({
+		where: { role: "owner" },
+		create: { name: "Owner", role: "owner", email: "owner@example.test" },
+		update: {},
+	});
+	const login = async (userId: string) => {
+		const key = randomUUID();
+		await db.session.create({
+			data: { userId, hash: hash(key), expires: new Date(Date.now() + 180000) },
+		});
+		await context.addCookies([
+			{
+				name: "__Host-session",
+				value: key,
+				url: baseURL!.replace("http:", "https:"),
+				httpOnly: true,
+				secure: true,
+				sameSite: "Lax",
+			},
+		]);
+		await page.goto("/");
+		await page.reload();
+		await expect(page.locator(".summary")).toBeVisible();
+	};
+	const evidence = "Review the lease terms before the afternoon meeting.";
+	const source = await db.item.create({
+		data: {
+			kind: "note",
+			scope: "shared",
+			title: "Lease meeting",
+			author: admin.id,
+			body: evidence,
+			search: "lease meeting",
+		},
+	});
+	const proposal = await db.item.create({
+		data: {
+			author: admin.id,
+			parentId: source.id,
+			kind: "proposal",
+			scope: "review",
+			state: "pending",
+			title: "Executive summary",
+			body: evidence,
+			search: "executive summary",
+			meta: {
+				type: "briefing",
+				title: "Executive summary",
+				fields: { body: evidence, start: null, end: null },
+				evidence,
+				uncertainties: [],
+				confidence: "high",
+				sourceVersion: 1,
+				clarify: false,
+				summary: evidence,
+				change: "request",
+			},
+		},
+	});
+	const msg = await db.item.create({
+		data: {
+			author: owner.id,
+			scope: "private",
+			kind: "message",
+			title: "Site visit",
+			body: "Please confirm.",
+			search: "site visit",
+			meta: { sender: "Test client" },
+		},
+	});
+	await db.item.createMany({
+		data: [
+			{
+				author: owner.id,
+				scope: "private",
+				kind: "draft",
+				title: "Confirm site visit",
+				body: "Draft",
+				search: "confirm",
+				parentId: msg.id,
+			},
+			{
+				author: owner.id,
+				scope: "private",
+				kind: "request",
+				title: "Approve the visit",
+				body: "",
+				search: "approve",
+				priority: 3,
+				assignee: owner.id,
+			},
+		],
+	});
+	await login(admin.id);
+	await expect(page.locator(".decision-list")).toHaveCount(0);
+	await page.locator('aside a[href="#proposal"]').click();
+	await page.getByRole("button", { name: "Pending", exact: true }).click();
+	await page.locator('a[href="#view/' + proposal.id + '"]').click();
+	await expect(page.locator("blockquote")).toHaveText(evidence);
+	await page
+		.getByRole("textbox", { name: "Details", exact: true })
+		.fill("Review the lease terms this afternoon.");
+	await page.getByText("Compare original proposal").click();
+	await page.screenshot({ path: "test-results/approval.png", fullPage: true });
+	page.once("dialog", (d) => d.accept());
+	await page.getByRole("button", { name: "Approve", exact: true }).click();
+	await expect(page).toHaveURL(/#proposal$/);
+	await page.goto("about:blank");
+	await login(owner.id);
+	await expect(page.locator(".brief")).toContainText(
+		"Review the lease terms this afternoon.",
+	);
+	await expect(page.locator(".decision-list")).toContainText("Test client");
+	await expect(page.locator(".decision-list")).toContainText(
+		"Approve the visit",
+	);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(page.locator(".dashboard-actions")).toBeVisible();
+	const updates = await page.locator(".dashboard-updates").boundingBox();
+	expect((await page.locator(".dashboard-actions").boundingBox())?.y).toBe(
+		updates?.y,
+	);
+	await page.screenshot({
+		path: "test-results/owner-decisions.png",
+		fullPage: true,
+	});
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.locator(".bar button").click();
+	await expect(page.locator(".decision-list")).toContainText("ردود للمراجعة");
+	await page.screenshot({ path: "test-results/owner-decisions-ar.png" });
+	await page.locator(".decision-list a").last().click();
+	await expect(page.locator('[name="title"]')).toHaveValue(
+		"Confirm site visit",
+	);
+	await page.locator('nav a[href="#assistant"]').click();
+	await expect(page.getByRole("searchbox")).toBeVisible();
+	await expect(page.locator("main button.primary")).toHaveCount(0);
+});

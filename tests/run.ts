@@ -28,6 +28,9 @@ process.env.DIRECT_URL = process.env.DATABASE_URL;
 process.env.BASE_URL = "http://127.0.0.1:3117";
 process.env.ADMIN_EMAIL = "admin@example.test";
 process.env.GEMINI_PRIVACY_APPROVED = "no";
+process.env.GEMINI_FREE_PROJECT_VERIFIED = "no";
+process.env.PUSH_APPROVED = "no";
+process.env.JOBS = "off";
 process.env.FILE_ROOT = resolve(".local", "test-files");
 process.env.SESSION_SECRET = randomUUID();
 function run(script: string, ...args: string[]) {

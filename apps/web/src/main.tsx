@@ -17,7 +17,8 @@ import {
 	Sparkles,
 	House,
 	Plus,
-	Send,
+	Activity,
+	Trash2,
 	UserPlus,
 	FolderPlus,
 	CalendarPlus,
@@ -173,6 +174,8 @@ function App() {
 		["request", t("Requests", "الطلبات"), Files],
 		["settings", t("Settings", "الإعدادات"), Settings2],
 		["more", t("More", "المزيد"), Menu],
+		["operations", t("Operations", "مركز الإدارة"), Activity],
+		["trash", t("Trash", "المحذوفات"), Trash2],
 	] as const;
 	const links = (ids: number[]) =>
 		ids.map((i) => {
@@ -201,7 +204,11 @@ function App() {
 					<Menu />
 					<span>{t("Workspace", "مساحة العمل")}</span>
 				</button>
-				{links(admin ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 2, 3, 4, 5, 6, 7, 8])}
+				{links(
+					admin
+						? [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 8]
+						: [0, 2, 3, 4, 5, 6, 7, 11, 8],
+				)}
 			</aside>
 			<div className="workspace">
 				<header>
@@ -314,7 +321,9 @@ function App() {
 								</section>
 							</>
 						) : path === "more" ? (
-							<section className="more">{links([4, 5, 6, 7, 8])}</section>
+							<section className="more">
+								{links(admin ? [10, 4, 5, 6, 7, 11, 8] : [4, 5, 6, 7, 11, 8])}
+							</section>
 						) : (
 							<Records key={path} path={path} t={t} me={me} refresh={refresh} />
 						)}
@@ -555,7 +564,7 @@ function Dashboard({
 					</a>
 				</section>
 			</div>
-			<section>
+			<section className="dashboard-updates">
 				<h2>
 					<Mail />
 					{t("Important updates", "أهم التحديثات")}
@@ -563,7 +572,7 @@ function Dashboard({
 				{list(d.updates)}
 				{!d.updates.length && <p>{t("No new updates", "لا تحديثات جديدة")}</p>}
 			</section>
-			<section>
+			<section className="dashboard-actions">
 				<h2>{t("Quick actions", "إجراءات سريعة")}</h2>
 				<div className="quick">
 					{quick.map(([k, l, I]) => (
@@ -578,13 +587,16 @@ function Dashboard({
 				<a href="#report">
 					<ClipboardList />
 					{t("Daily & weekly reports", "التقارير اليومية والأسبوعية")}
+					<ChevronRight />
 				</a>
 			</section>
 			<section className="ask">
 				<a href="#assistant">
 					<Sparkles />
-					{t("Ask your AI assistant…", "اسأل مساعدك…")}
-					<Send />
+					{admin
+						? t("Assistant search & Gemini test", "بحث المساعد واختبار جيميني")
+						: t("Search your workspace", "ابحث في مساحة العمل")}
+					<ChevronRight />
 				</a>
 			</section>
 			{admin && (

@@ -513,8 +513,8 @@ input[type="checkbox"] {
 	.dashboard > * {
 		grid-column: 1 / -1;
 	}
-	.dashboard > section:nth-child(4),
-	.dashboard > section:nth-child(5) {
+	.dashboard > .dashboard-updates,
+	.dashboard > .dashboard-actions {
 		grid-column: auto;
 	}
 	.quick a {

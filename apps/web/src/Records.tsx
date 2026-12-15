@@ -182,12 +182,36 @@ export default function Records(props: Props) {
 				</div>
 			)}
 			{page === "assistant" && (
-				<p>
-					{t(
-						"Search your authorized sources without sending this query to Gemini.",
-						"ابحث في المصادر المصرح بها دون إرسال البحث إلى جيميني.",
+				<>
+					{me.role === "admin" && (
+						<section className="brief">
+							<h2>Gemini</h2>
+							<p>
+								{me.geminiPrivacyApproved
+									? t(
+											"Shared messages and notes only.",
+											"الرسائل والملاحظات المشتركة فقط.",
+										)
+									: t(
+											"Test data only. Your records stay out of this test.",
+											"بيانات تجريبية فقط. لن تُرسل سجلاتك في هذا الاختبار.",
+										)}
+							</p>
+							<div className="row">
+								<Analyze t={t} />
+								<a href="#operations">
+									{t("Usage and limits", "الاستهلاك والحدود")}
+								</a>
+							</div>
+						</section>
 					)}
-				</p>
+					<p>
+						{t(
+							"Search your authorized sources without sending this query to Gemini.",
+							"ابحث في المصادر المصرح بها دون إرسال البحث إلى جيميني.",
+						)}
+					</p>
+				</>
 			)}
 			<input
 				type="search"
