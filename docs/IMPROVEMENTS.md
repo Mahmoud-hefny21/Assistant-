@@ -10,6 +10,24 @@ Work in order. Each gate requires lint, TypeScript, isolated PostgreSQL tests, p
 | 4. Live acceptance | Check running service, database, provider credentials, device subscriptions and actual authorized connections | Separate provider reachability from granted access, delivered push and live owner sign-in. No external send or confidential AI input without explicit approval. |
 
 Recovery never purges evidence, revokes remote data, retries uncertain deliveries or changes another person's account.
+
+## Acceptance checklist
+
+| Area | Where to check | Expected behavior |
+|---|---|---|
+| Navigation | Edit a task and click Home | Decline to discard and retain the draft. Closing the tab uses the browser warning. No drafts are persisted offline. |
+| Recovery | Record details and Settings → Trash | An author may move local editable records to Trash and undo or restore. Linked records stay in place. Restore the parent first. Conflicts keep the record in Trash. External messages, provider events, evidence and review decisions have no delete control. |
+| Daily home | Owner → Home | Newest approved briefing for the workspace day, meeting count, deadlines, urgent tasks, open requests and replies awaiting review. Empty sections do not imply AI analysis. |
+| Search | Search → Record type | Mixed Arabic and English words may occur in any order. The server applies visibility and status filters before paging. |
+| Editor | Calendar and Tasks | Start suggests a one-hour end. Invalid intervals are blocked. Recurring tasks require a date. A newer server version prevents stale writes. |
+| Appearance | Settings → Theme | Preference survives reload. Loading placeholders, Arabic RTL and English LTR work in the same UI. |
+| Operations | Admin → Operations | Inspect verified owner identity, sessions, account status, last sync, Gemini limits and usage, local file bytes, push registration count and recent activity. Only the current admin's grants and audit entries are listed. |
+| Retry | Operations → Issues and retries | Retry your own sync, review the source for failed analysis, or ask the owner to reconnect. Never automatically resend an uncertain delivery. |
+| AI | Review → Pending, Snoozed, Approved or Rejected | Inspect evidence, uncertainties and edited fields. Approval creates internal records only. |
+| Providers | Settings → Accounts | Google login and mailbox or calendar authorization are separate. Each person authorizes their own account. Provider billing, remaining quotas and external delivery are not inferred from local counts. |
+
+## Results
 - Gate 1 passed. Six migrations on isolated PostgreSQL, 15 tests, lint, typecheck, build and 3 Chrome workflows. Fixed failed navigation guard test. Verified rollback on meeting overlap and denial for other users. Migration 006 applied on Neon. Undo covers trash and restoration of authored local records only.
 - Gate 2 passed. 16 tests, lint, typecheck, production build and 3 Chrome workflows. Both roles at eight widths in English and Arabic. Verified privacy of reply drafts and requests, approval filtering, Arabic mixed search, task filters, event times and saved theme. Initial JS gzip 90.73 kB. Follow-ups use linked unsent drafts only.
 - Gate 3 passed. Lint, typecheck, production build, 16 tests and 3 Chrome workflows. Checked owner denial, secret and address redaction, end-session auditing on isolated accounts and RTL operations at 320px. Admin retries only their own Google sync. Uncertain sends require reconciliation. Counters reflect application activity, not provider invoices.
+- Gate 4 local verification passed on 2026-12-15. Archived commit 5c93d82 ran without .env using installed dependencies. Prisma generation, six migrations, lint, typecheck, 16 tests and three Chrome workflows passed. Vite stalled with a Windows dependency junction and succeeded directly in 3.04s. Initial JS 89.83 kB gzip. 32 responsive captures. Local live and ready returned 200, six protected reads returned 401 anonymously with no-store. Neon had both Google identities bound, no Gmail or calendar grants and zero push devices. Push stays off by request. Live sync awaits each account holder. Confidential Gemini input remains blocked. No external send, notification delivery, provider billing checks or live WhatsApp tests were performed.
