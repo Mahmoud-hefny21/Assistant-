@@ -71,10 +71,7 @@ auth.get("/ready", async (_req, res) => {
 	await db.$queryRaw`SELECT 1`;
 	res.json({ ready: true });
 });
-const challenges = new Map<
-	string,
-	{ nonce: string; browser: string; until: number }
->();
+
 function client() {
 	const {
 		GOOGLE_CLIENT_ID: id,
@@ -93,19 +90,22 @@ auth.use(
 		},
 	}),
 );
-auth.get("/login", (req, res) => {
+auth.get("/login", async (req, res) => {
 	const google = client();
-	for (const [k, v] of challenges)
-		if (v.until < Date.now()) challenges.delete(k);
-	ensure(challenges.size < 128, 429, "limit");
+	await db.challenge.deleteMany({ where: { expires: { lte: new Date() } } });
+	ensure((await db.challenge.count()) < 128, 429, "limit");
 	const state = token(),
 		nonce = token();
 	const existing = read(req.headers.cookie, "__Host-login");
 	const browser = /^[a-f0-9]{64}$/.test(existing) ? existing : token();
-	challenges.set(state, {
-		nonce,
-		browser: hash(browser),
-		until: Date.now() + 300000,
+	await db.challenge.create({
+		data: {
+			key: hash(state),
+			binding: hash(browser),
+			kind: "login",
+			nonce,
+			expires: new Date(Date.now() + 300000),
+		},
 	});
 	res.cookie("__Host-login", browser, { ...cookie, maxAge: 300000 });
 	res.redirect(
@@ -138,14 +138,11 @@ auth.get("/callback", async (req, res) => {
 		res.redirect(303, "/?signin=" + reason);
 	};
 	const state = typeof req.query.state === "string" ? req.query.state : "";
-	const c = challenges.get(state);
-	if (
-		!c ||
-		c.until <= Date.now() ||
-		c.browser !== hash(read(req.headers.cookie, "__Host-login"))
-	)
-		return reject("expired");
-	challenges.delete(state);
+	if (!/^[a-f0-9]{64}$/.test(state)) return reject("expired");
+	const [c] = await db.$queryRaw<
+		{ nonce: string }[]
+	>`DELETE FROM "Challenge" WHERE "key"=${hash(state)} AND binding=${hash(read(req.headers.cookie, "__Host-login"))} AND kind='login' AND expires>${new Date()} RETURNING nonce`;
+	if (!c) return reject("expired");
 	if (req.query.error === "access_denied") return reject("cancelled");
 	if (req.query.error || typeof req.query.code !== "string")
 		return reject("verification");

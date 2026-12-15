@@ -26,6 +26,7 @@ type Snapshot = {
 	fileBytes: number;
 	google: boolean;
 	push: string;
+	background: { finished: string | null; result: string; until: string } | null;
 	cloud: boolean;
 	meta: boolean;
 	ai: {
@@ -178,6 +179,12 @@ export default function Operations({
 						<Activity />
 						{t("Services and sync", "الخدمات والمزامنة")}
 					</h2>
+					<p>
+						{t("Background sync", "المزامنة في الخلفية")} ·{" "}
+						{d.background?.finished
+							? stamp(d.background.finished) + " · " + d.background.result
+							: t("No completed run yet", "لم تكتمل أي دورة بعد")}
+					</p>
 					<p>Google OAuth · {d.google ? configured : statuses.missing}</p>
 					{sources.map(([provider, name]) => {
 						const accounts = d.accounts.filter((a) => a.provider === provider);
@@ -218,8 +225,8 @@ export default function Operations({
 					</p>
 					<small>
 						{t(
-							"Database online. Files use local storage. Configuration does not confirm provider delivery.",
-							"قاعدة البيانات متاحة. التخزين محلي. إعداد الخدمة لا يؤكد وصول الرسائل.",
+							"Database online. Configuration does not confirm provider delivery.",
+							"قاعدة البيانات متاحة. إعداد الخدمة لا يؤكد وصول الرسائل.",
 						)}
 					</small>
 				</section>

@@ -8,6 +8,7 @@ export type Me = {
 	config?: Setup;
 	geminiPrivacyApproved?: boolean;
 	version: number;
+	poll?: boolean;
 	company: string;
 	logo: string;
 	timezone: string;

@@ -29,6 +29,23 @@ app.use("/api", (req, res, next) => {
 	next();
 });
 app.get("/api/v1/live", (_req, res) => res.json({ alive: true }));
+import { timingSafeEqual } from "node:crypto";
+import { tick } from "./jobs.ts";
+app.get("/api/v1/cron", async (req, res) => {
+	const secret = process.env.CRON_SECRET;
+	const actual = Buffer.from(req.get("Authorization") || "");
+	const expected = Buffer.from("Bearer " + secret);
+	if (
+		req.method !== "GET" ||
+		!secret ||
+		secret.length < 32 ||
+		actual.length !== expected.length ||
+		!timingSafeEqual(actual, expected)
+	)
+		throw new Failure(401, "denied");
+	await tick();
+	res.json({ ok: true });
+});
 import { inbound } from "./meta.ts";
 app.use("/api/v1", inbound);
 app.use("/api/v1", auth);

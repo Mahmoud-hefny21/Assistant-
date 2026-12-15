@@ -2,7 +2,7 @@ import { Router } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { actor, ensure, Failure } from "./auth.ts";
+import { actor, ensure, Failure, hash } from "./auth.ts";
 import { db } from "./db.ts";
 import { seal, unseal } from "./vault.ts";
 import { normalize } from "../../../packages/shared/records.ts";
@@ -30,10 +30,8 @@ export function oauth() {
 	);
 	return new OAuth2Client(id, secret, base + "/api/v1/google/callback");
 }
-const states = new Map<
-	string,
-	{ id: string; until: number; kind: keyof typeof scopes; nonce: string }
->();
+import { lease } from "./runner.ts";
+import { changes } from "./live.ts";
 google.get("/google", async (_req, res) => {
 	res.json(
 		await db.account.findMany({
@@ -46,6 +44,7 @@ google.get("/google", async (_req, res) => {
 				provider: true,
 				address: true,
 				synced: true,
+				automatic: true,
 				status: true,
 			},
 		}),
@@ -56,13 +55,15 @@ google.post("/google/connect", async (req, res) => {
 	const state = randomUUID(),
 		nonce = randomUUID();
 	const client = oauth();
-	for (const [k, v] of states) if (v.until < Date.now()) states.delete(k);
-	ensure(states.size < 32, 429, "limit");
-	states.set(state, {
-		kind,
-		id: actor(res).id,
-		until: Date.now() + 300000,
-		nonce,
+	await db.challenge.deleteMany({ where: { expires: { lte: new Date() } } });
+	await db.challenge.create({
+		data: {
+			key: hash(state),
+			binding: actor(res).id,
+			kind,
+			nonce,
+			expires: new Date(Date.now() + 300000),
+		},
 	});
 	res.json({
 		url: client.generateAuthUrl({
@@ -77,9 +78,10 @@ google.post("/google/connect", async (req, res) => {
 google.get("/google/callback", async (req, res) => {
 	const user = actor(res);
 	const state = z.uuid().parse(req.query.state);
-	const flow = states.get(state);
-	ensure(flow && flow.id === user.id && flow.until > Date.now());
-	states.delete(state);
+	const [flow] = await db.$queryRaw<
+		{ kind: keyof typeof scopes; nonce: string }[]
+	>`DELETE FROM "Challenge" WHERE "key"=${hash(state)} AND binding=${user.id} AND expires>${new Date()} AND kind IN ('gmail','calendar','send') RETURNING kind,nonce`;
+	ensure(flow);
 	const client = oauth();
 	const { tokens } = await client.getToken(z.string().parse(req.query.code));
 	ensure(
@@ -111,7 +113,7 @@ google.get("/google/callback", async (req, res) => {
 	await db.account.upsert({
 		where: { userId_provider_address: identity },
 		create: { ...identity, secret, status: "authorized" },
-		update: { secret, status: "authorized" },
+		update: { secret, automatic: false, status: "authorized" },
 	});
 	res.redirect("/#connections");
 });
@@ -213,7 +215,9 @@ async function sync(a: Account, u: User, client: OAuth2Client) {
 		sync?: string;
 		anchor?: string;
 	};
-	const params = new URLSearchParams({ maxResults: "20" });
+	const params = new URLSearchParams({
+		maxResults: a.provider === "gmail" ? "5" : "20",
+	});
 	if (cp.page) params.set("pageToken", cp.page);
 	let next: string | undefined,
 		token = cp.sync;
@@ -267,10 +271,13 @@ async function sync(a: Account, u: User, client: OAuth2Client) {
 			refs = data.messages || [];
 			next = data.nextPageToken;
 		}
+		const deadline = Date.now() + 80000;
 		for (const ref of refs) {
 			const key = { accountId: a.id, external: ref.id };
 			if (await db.item.findUnique({ where: { accountId_external: key } }))
 				continue;
+			if (Date.now() > deadline)
+				return { status: "more", checkpoint: a.checkpoint, synced: a.synced };
 			const { data: m } = await client.request<{
 				internalDate: string;
 				threadId: string;
@@ -314,53 +321,72 @@ async function sync(a: Account, u: User, client: OAuth2Client) {
 		status: next ? "more" : "synced",
 	};
 }
-const running = new Set<string>();
+
 google.post("/google/:id/:action", async (req, res) => {
-	const u = actor(res);
-	const id = z.uuid().parse(req.params.id);
-	const a = await db.account.findFirst({
-		where: {
-			id,
-			userId: u.id,
-			provider: { in: ["gmail", "calendar", "send"] },
-		},
-	});
-	ensure(a && a.secret);
-	ensure(!running.has(id), 409, "busy");
-	const client = oauth();
-	const refresh_token = unseal(
-		a.secret,
-		[u.id, a.provider, a.address].join(":"),
-	);
-	client.setCredentials({ refresh_token });
-	running.add(id);
-	try {
-		if (req.params.action === "disconnect") {
-			await client.revokeToken(refresh_token);
-			await db.account.update({
-				where: { id },
-				data: { secret: "", status: "revoked" },
-			});
-		} else {
-			ensure(req.params.action === "sync" && a.provider !== "send");
-			await db.account.update({
-				where: { id },
-				data: await sync(a, u, client),
-			});
-		}
-		res.json({ ok: true });
-	} catch (e) {
-		const code = (e as { response?: { status: number } }).response?.status;
-		const restart = code === 410 || (code === 404 && a.provider === "gmail");
-		await db.account.update({
-			where: { id },
-			data: {
-				status: restart ? "resync" : "error",
-				checkpoint: restart ? null : undefined,
+	const u = actor(res),
+		id = z.uuid().parse(req.params.id);
+	const action = z
+		.enum(["disconnect", "sync", "enable", "disable"])
+		.parse(req.params.action);
+	await accountAction(id, u, action);
+	res.json({ ok: true });
+});
+export async function accountAction(
+	id: string,
+	u: User,
+	action: "disconnect" | "sync" | "enable" | "disable" | "automatic",
+) {
+	return lease("account:" + id, async () => {
+		const a = await db.account.findFirst({
+			where: {
+				id,
+				userId: u.id,
+				provider: { in: ["gmail", "calendar", "send"] },
 			},
 		});
-		throw new Failure(502, "provider");
-	} finally {
-		running.delete(id);
-	}
-});
+		ensure(a && a.secret);
+		if (action === "enable" || action === "disable") {
+			ensure(a.provider !== "send");
+			await db.account.update({
+				where: { id },
+				data: { automatic: action === "enable" },
+			});
+			return;
+		}
+		if (action === "automatic") ensure(a.automatic && a.provider !== "send");
+		const client = oauth();
+		const refresh_token = unseal(
+			a.secret,
+			[u.id, a.provider, a.address].join(":"),
+		);
+		client.setCredentials({ refresh_token });
+
+		try {
+			if (action === "disconnect") {
+				await client.revokeToken(refresh_token);
+				await db.account.update({
+					where: { id },
+					data: { secret: "", automatic: false, status: "revoked" },
+				});
+			} else {
+				ensure(a.provider !== "send");
+				await db.account.update({
+					where: { id },
+					data: await sync(a, u, client),
+				});
+			}
+			changes.emit("changed", u.id);
+		} catch (e) {
+			const code = (e as { response?: { status: number } }).response?.status;
+			const restart = code === 410 || (code === 404 && a.provider === "gmail");
+			await db.account.update({
+				where: { id },
+				data: {
+					status: restart ? "resync" : "error",
+					checkpoint: restart ? null : undefined,
+				},
+			});
+			throw new Failure(502, "provider");
+		}
+	});
+}

@@ -71,6 +71,17 @@ function App() {
 	const uid = user.data?.id;
 	useEffect(() => {
 		if (!uid) return;
+		if (user.data?.poll) {
+			const poll = () => {
+				if (!document.hidden && navigator.onLine) refresh();
+			};
+			const timer = setInterval(poll, 60000);
+			document.addEventListener("visibilitychange", poll);
+			return () => {
+				clearInterval(timer);
+				document.removeEventListener("visibilitychange", poll);
+			};
+		}
 		let active = true;
 		let close = () => {};
 		import("socket.io-client").then(({ io }) => {
@@ -90,7 +101,7 @@ function App() {
 			active = false;
 			close();
 		};
-	}, [uid]);
+	}, [uid, user.data?.poll]);
 	const [lang, language] = useState(localStorage.lang);
 	const ar = (lang || user.data?.profile.language) === "ar";
 	const t: T = (a, b) => (ar ? b : a);

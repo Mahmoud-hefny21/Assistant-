@@ -91,6 +91,10 @@ operations.get("/operations", async (_req, res) => {
 	const settings = config ? setup.parse(config.data) : initial;
 	const env = process.env;
 	res.json({
+		background: await db.runner.findUnique({
+			where: { key: "background" },
+			select: { finished: true, result: true, until: true },
+		}),
 		owner: !owner ? "missing" : owner.subject ? "linked" : "invited",
 		sessions: owner?._count.sessions ?? 0,
 		review: pending,

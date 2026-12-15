@@ -19,6 +19,7 @@ workspace.get("/me", async (_req, res) => {
 		role: u.role,
 		profile: { ...initial.owner, ...(u.profile as object), name: u.name },
 		people,
+		poll: !!process.env.VERCEL,
 		company: config.company,
 		logo: config.logo,
 		timezone: config.timezone,

@@ -8,6 +8,7 @@ type Account = {
 	provider: string;
 	address: string;
 	synced: string | null;
+	automatic: boolean;
 	status: string;
 };
 export function Connections({ t }: { t: T }) {
@@ -32,7 +33,9 @@ export function Connections({ t }: { t: T }) {
 				notify(
 					path.endsWith("disconnect")
 						? t("Disconnected", "تم قطع الاتصال")
-						: t("Sync request completed", "اكتمل طلب المزامنة"),
+						: /\/(enable|disable)$/.test(path)
+							? t("Saved successfully", "تم الحفظ")
+							: t("Sync request completed", "اكتمل طلب المزامنة"),
 				);
 		} catch {
 			notify(t("Google request failed", "تعذر تنفيذ طلب جوجل"), "error");
@@ -85,6 +88,26 @@ export function Connections({ t }: { t: T }) {
 										>
 											{t("Sync next batch", "مزامنة الدفعة التالية")}
 										</button>
+										{k !== "send" && (
+											<button
+												type="button"
+												disabled={busy}
+												aria-pressed={a.automatic}
+												onClick={() =>
+													act(a.id + (a.automatic ? "/disable" : "/enable"), k)
+												}
+											>
+												{a.automatic
+													? t(
+															"Stop background sync",
+															"إيقاف المزامنة في الخلفية",
+														)
+													: t(
+															"Enable background sync",
+															"تفعيل المزامنة في الخلفية",
+														)}
+											</button>
+										)}
 										<button
 											type="button"
 											disabled={busy}

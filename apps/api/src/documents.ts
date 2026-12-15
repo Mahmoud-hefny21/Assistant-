@@ -31,7 +31,12 @@ documents.get("/files/:id/:revision", async (req, res) => {
 	const revision = await db.revision.findFirstOrThrow({
 		where: { id: z.uuid().parse(req.params.revision), itemId: item.id },
 	});
-	const bytes = await readFile(resolve(root(), item.id, revision.sha));
+	const payload = await db.payload.findUnique({ where: { sha: revision.sha } });
+	if (!payload && process.env.VERCEL)
+		ensure(false, 503, "file_migration_required");
+	const bytes = payload
+		? Buffer.from(payload.data)
+		: await readFile(resolve(root(), item.id, revision.sha));
 	ensure(hash(bytes) === revision.sha, 500, "integrity");
 	res
 		.set({
@@ -48,7 +53,7 @@ documents.post(
 	"/files/:id",
 	raw({
 		type: ["application/pdf", "text/plain"],
-		limit: "8mb",
+		limit: process.env.VERCEL ? "4mb" : "8mb",
 		inflate: false,
 	}),
 	async (req, res) => {
@@ -73,17 +78,25 @@ documents.post(
 			);
 		const sha = hash(bytes),
 			dir = resolve(root(), item.id);
-		await mkdir(dir, { recursive: true, mode: 0o700 });
-		const tmp = resolve(dir, randomUUID());
-		try {
-			await writeFile(tmp, bytes, { mode: 0o600, flag: "wx" });
+		if (process.env.VERCEL || process.env.FILE_STORE === "database") {
+			await db.payload.upsert({
+				where: { sha },
+				create: { sha, data: new Uint8Array(bytes) },
+				update: {},
+			});
+		} else {
+			await mkdir(dir, { recursive: true, mode: 0o700 });
+			const tmp = resolve(dir, randomUUID());
 			try {
-				await link(tmp, resolve(dir, sha));
-			} catch (e) {
-				if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+				await writeFile(tmp, bytes, { mode: 0o600, flag: "wx" });
+				try {
+					await link(tmp, resolve(dir, sha));
+				} catch (e) {
+					if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+				}
+			} finally {
+				await unlink(tmp).catch(() => {});
 			}
-		} finally {
-			await unlink(tmp).catch(() => {});
 		}
 		const identity = { itemId: item.id, sha };
 		const revision = await db.revision.upsert({
