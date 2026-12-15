@@ -1,5 +1,7 @@
 import { SendDraft } from "./SendDraft";
 import { Grant } from "./Grant";
+import { flushSync } from "react-dom";
+import { Trash, recycle } from "./Trash";
 import { Reports } from "./Reports";
 import { stateLabel } from "./state";
 import { ImportChat } from "./ImportChat";
@@ -63,7 +65,9 @@ export default function Records(props: Props) {
 	const list = useInfiniteQuery({
 		queryKey: ["list", kind, q],
 		initialPageParam: "",
-		enabled: !["view", "new", "alerts", "event", "report"].includes(page),
+		enabled: !["view", "new", "alerts", "event", "report", "trash"].includes(
+			page,
+		),
 		getNextPageParam: (r: { rows: Entry[]; next: string | null }) => r.next,
 		queryFn: ({ pageParam }) =>
 			request<{ rows: Entry[]; next: string | null }>("search", {
@@ -126,6 +130,7 @@ export default function Records(props: Props) {
 							: empty}
 			</section>
 		);
+	if (page === "trash") return <Trash t={t} refresh={refresh} />;
 	if (page === "report") return <Reports t={t} zone={me.timezone} />;
 	if (page === "event") return <Agenda t={t} zone={me.timezone} />;
 	if (page === "view")
@@ -331,7 +336,7 @@ function Editor({
 					? { frequency: value("repeat"), count: Number(value("count")) }
 					: undefined,
 			});
-			mark(false);
+			flushSync(()=>mark(false));
 			notify(
 				value("state") === "cancelled"
 					? t("Cancelled successfully", "تم الإلغاء بنجاح")
@@ -520,6 +525,15 @@ function Editor({
 				{msg && <p role="alert">{msg}</p>}
 				<div className="row">
 					<a href={"#" + kind}>{t("Back", "رجوع")}</a>
+					{r?.canTrash && (
+						<button
+							type="button"
+							disabled={busy || dirty}
+							onClick={() => recycle(r, false, t, refresh)}
+						>
+							{t("Move to Trash", "نقل إلى المحذوفات")}
+						</button>
+					)}
 					<button type="submit" className="primary" disabled={busy}>
 						{t("Save", "حفظ")}
 					</button>

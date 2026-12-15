@@ -45,11 +45,50 @@ test("setup persists, rejects stale changes, role violations and CSRF", async ()
 		expect((await save()).status).toBe(200);
 		expect((await save()).status).toBe(409);
 		const owner = await db.user.findUniqueOrThrow({ where: { role: "owner" } });
+		const start = new Date("2042-01-03T10:00Z"),
+			end = new Date(+start + 3600000);
+		const values = {
+			kind: "event",
+			author: admin.id,
+			title: "protected",
+			body: "",
+			search: "protected",
+			scope: "shared",
+			start,
+			end,
+		} as const;
+		const meeting = await db.item.create({ data: values });
+		const move = (version: number, action: string) =>
+			fetch(base + "trash/" + meeting.id, {
+				method: "POST",
+				headers: { ...headers, "Idempotency-Key": randomUUID() },
+				body: JSON.stringify({ version, action }),
+			});
+		expect((await move(1, "trash")).status).toBe(200);
+		expect((await move(1, "trash")).status).toBe(409);
+		expect((await fetch(base + "item/" + meeting.id, { headers })).status).toBe(
+			404,
+		);
+		const blocker = await db.item.create({ data: values });
+		expect((await move(2, "restore")).status).toBe(409);
+		await db.item.update({
+			where: { id: blocker.id },
+			data: { state: "cancelled" },
+		});
+		expect((await move(2, "restore")).status).toBe(200);
+		expect(
+			(await db.item.findUniqueOrThrow({ where: { id: meeting.id } })).state,
+		).toBe("open");
+		expect((await move(3, "trash")).status).toBe(200);
 		await db.session.update({
 			where: { hash: hash(key) },
 			data: { userId: owner.id },
 		});
 		expect((await save()).status).toBe(403);
+		expect((await move(4, "restore")).status).toBe(404);
+		expect(
+			(await (await fetch(base + "trash", { headers })).json()).rows,
+		).toHaveLength(0);
 		const me = await (await fetch(base + "me", { headers })).json();
 		expect(me.company).toBe("Fixture");
 		expect(me.config).toBeUndefined();

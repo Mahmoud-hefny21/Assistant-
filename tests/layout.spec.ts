@@ -71,6 +71,10 @@ for (const role of ["admin", "owner"] as const)
 		const title = page.getByLabel("Title");
 		await title.fill("Temporary");
 		await expect(dirty).toHaveText("Unsaved changes");
+		page.once("dialog", (d) => d.dismiss());
+		await page.locator(".brand").click();
+		await expect(page).toHaveURL(/#new\/task$/);
+		await expect(title).toHaveValue("Temporary");
 		await title.fill("");
 		await expect(dirty).toHaveCount(0);
 		await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -94,6 +98,16 @@ for (const role of ["admin", "owner"] as const)
 		await expect(
 			page.getByText("Fixture • Contract review", { exact: false }).first(),
 		).toBeVisible();
+		if (role === "admin") {
+			await page.locator('a[href^="#view/"]').first().click();
+			page.once("dialog", (d) => d.accept());
+			await page.getByRole("button", { name: "Move to Trash" }).click();
+			await expect(page).toHaveURL(/#trash$/);
+			await toast.getByRole("button", { name: "Undo" }).click();
+			await expect(toast).toContainText("Restored");
+			await expect(page.getByText("Trash is empty")).toBeVisible();
+			await toast.getByRole("button").click();
+		}
 		await page.locator(".brand").click();
 		for (const width of [320, 390, 430, 768, 1024, 1280, 1440, 1920]) {
 			await page.setViewportSize({ width, height: 860 });

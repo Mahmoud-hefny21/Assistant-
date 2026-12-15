@@ -94,7 +94,14 @@ function App() {
 		document.documentElement.dir = ar ? "rtl" : "ltr";
 	}, [ar]);
 	useEffect(() => {
-		const go = () => {
+		const go = (event: HashChangeEvent) => {
+			if (document.querySelector('[data-dirty="true"]') &&
+				!confirm(document.documentElement.lang === "ar"
+					? "مغادرة الصفحة وتجاهل التعديلات غير المحفوظة؟"
+					: "Discard unsaved changes and leave?")) {
+				history.replaceState(null, "", event.oldURL);
+				return;
+			}
 			route(location.hash.slice(1) || "home");
 			window.scrollTo(0, 0);
 		};

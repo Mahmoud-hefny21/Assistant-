@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { EditStatus, notify } from "./Feedback";
 import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
@@ -79,6 +80,7 @@ export function Review({
 				confirmed: action === "approved",
 			});
 			notify(t("Decision saved", "تم حفظ القرار"));
+			flushSync(()=>{rename(r.title);edit(r.body)});
 			refresh();
 			location.hash = "proposal";
 		} catch {

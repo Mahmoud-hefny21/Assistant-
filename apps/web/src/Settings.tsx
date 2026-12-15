@@ -154,6 +154,7 @@ export function Settings({
 	}
 	return (
 		<section>
+			<a href="#trash">{t("Trash", "المحذوفات")}</a>
 			<div className="tabs">
 				{sections.map(
 					(s, i) =>

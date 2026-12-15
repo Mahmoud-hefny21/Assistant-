@@ -14,10 +14,22 @@ export const kinds = [
 	"proposal",
 ] as const;
 export type Kind = (typeof kinds)[number];
+export const recoverable = [
+	"task",
+	"event",
+	"request",
+	"document",
+	"contact",
+	"company",
+	"project",
+	"note",
+	"draft",
+] as const;
 export type Entry = {
 	id: string;
 	kind: Kind;
 	author: string;
+	canTrash?: boolean;
 	viewerId: string | null;
 	title: string;
 	body: string;

@@ -11,11 +11,19 @@ import type { T } from "./client";
 import "./feedback.css";
 
 const icons = { success: CheckCircle2, error: CircleAlert, removed: Trash2 };
-type Notice = { text: string; kind: keyof typeof icons };
+type Notice = {
+	text: string;
+	kind: keyof typeof icons;
+	undo?: () => Promise<void>;
+};
 const events = new EventTarget();
-export function notify(text: string, kind: Notice["kind"] = "success") {
+export function notify(
+	text: string,
+	kind: Notice["kind"] = "success",
+	undo?: Notice["undo"],
+) {
 	events.dispatchEvent(
-		new CustomEvent<Notice>("notice", { detail: { text, kind } }),
+		new CustomEvent<Notice>("notice", { detail: { text, kind, undo } }),
 	);
 }
 
@@ -31,7 +39,7 @@ export function Feedback({ t }: { t: T }) {
 		if (!notice) return;
 		const timer = window.setTimeout(
 			() => show(undefined),
-			notice.kind === "error" ? 6000 : 3400,
+			notice.undo ? 8500 : notice.kind === "error" ? 6000 : 3400,
 		);
 		return () => window.clearTimeout(timer);
 	}, [notice]);
@@ -43,6 +51,18 @@ export function Feedback({ t }: { t: T }) {
 			<span role={notice.kind === "error" ? "alert" : "status"}>
 				{notice.text}
 			</span>
+			{notice.undo && (
+				<button
+					className="undo"
+					type="button"
+					onClick={() => {
+						show(undefined);
+						void notice.undo?.();
+					}}
+				>
+					{t("Undo", "تراجع")}
+				</button>
+			)}
 			<button
 				type="button"
 				aria-label={t("Dismiss notification", "إغلاق الإشعار")}
@@ -67,12 +87,14 @@ export function EditStatus({
 		if (!dirty) return;
 		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 		window.addEventListener("beforeunload", warn);
-		return () => window.removeEventListener("beforeunload", warn);
+		return () => {
+			window.removeEventListener("beforeunload", warn);
+		};
 	}, [dirty]);
 	if (!busy && !dirty) return null;
 	const Icon = busy ? LoaderCircle : Pencil;
 	return (
-		<span className="edit-status" role="status">
+		<span className="edit-status" data-dirty={dirty} role="status">
 			<Icon aria-hidden="true" />
 			{busy
 				? t("Saving…", "جارٍ الحفظ…")

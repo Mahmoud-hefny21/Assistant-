@@ -3,11 +3,18 @@ import { z } from "zod";
 import { actor, ensure } from "./auth.ts";
 import { db } from "./db.ts";
 import type { User, Prisma, Item } from "./generated/client.ts";
-import { normalize, kinds } from "../../../packages/shared/records.ts";
+import {
+	normalize,
+	kinds,
+	recoverable,
+} from "../../../packages/shared/records.ts";
+import { recovery } from "./recovery.ts";
 import { changes } from "./live.ts";
 export const records = Router();
+records.use(recovery);
 export function visible(u: User): Prisma.ItemWhereInput {
 	return {
+		previousState: null,
 		OR: [
 			{ scope: "shared" },
 			{ scope: u.role === "owner" ? "private" : "internal", author: u.id },
@@ -150,10 +157,18 @@ records.post("/search", listItems);
 records.get("/item/:id", async (req, res) => {
 	const row = await db.item.findFirst({
 		where: { ...visible(actor(res)), id: z.uuid().parse(req.params.id) },
-		omit: { search: true, digest: true, external: true, accountId: true },
+		omit: { search: true, digest: true },
 	});
 	ensure(row, 404, "missing");
-	res.json(row);
+	const { external, accountId, ...entry } = row;
+	res.json({
+		...entry,
+		canTrash:
+			row.author === actor(res).id &&
+			external === null &&
+			accountId === null &&
+			recoverable.some((k) => k === row.kind),
+	});
 });
 records.get("/agenda", async (req, res) => {
 	const u = actor(res);
@@ -457,6 +472,7 @@ records.post("/grant/:id", async (req, res) => {
 			where: {
 				id,
 				author: u.id,
+				previousState: null,
 				scope: { in: ["confidential", "private", "internal"] },
 			},
 		});

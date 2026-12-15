@@ -35,6 +35,14 @@
 	justify-content: center;
 	color: var(--muted);
 }
+.feedback-toast .undo {
+	color: var(--blue);
+	min-width: 44px;
+	width: auto;
+}
+.feedback-toast button {
+	flex-shrink: 0;
+}
 .edit-status {
 	width: fit-content;
 	border-radius: 999px;
