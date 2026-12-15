@@ -9,6 +9,7 @@ import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
 import { Related } from "./Related";
 import { Analyze, Review } from "./Review";
+import Chat from "./Chat";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Skeleton } from "./Feedback";
 import { EditStatus, notify } from "./Feedback";
@@ -296,185 +297,192 @@ export default function Records(props: Props) {
 				</div>
 			</section>
 			<section className="page-body-card records-page">
-			{hub.includes(kind) && (
-				<div className="tabs">
-					{hub.map((k) => (
-						<a
-							key={k}
-							aria-current={k === kind ? "page" : undefined}
-							href={"#" + k}
-						>
-							{labels[k as Kind]}
-						</a>
-					))}
-				</div>
-			)}
-			{kind === "message" && <ImportChat t={t} refresh={refresh} />}
-			{["message", "draft"].includes(kind) && (
-				<div className="tabs">
-					<a
-						aria-current={kind === "message" ? "page" : undefined}
-						href="#message"
-					>
-						{labels.message}
-					</a>
-					<a aria-current={kind === "draft" ? "page" : undefined} href="#draft">
-						{labels.draft}
-					</a>
-				</div>
-			)}
-			{page === "assistant" && (
-				<>
-					{me.role === "admin" && (
-						<section className="brief assistant-gemini">
-							<div className="assistant-gemini-head">
-								<span className="record-icon icon-indigo" aria-hidden="true">
-									<Sparkles />
-								</span>
-								<div>
-									<h2>{t("AI analysis", "التحليل الذكي")}</h2>
-									<p>
-										{me.geminiPrivacyApproved
-											? t(
-													"Shared messages and notes only.",
-													"الرسائل والملاحظات المشتركة فقط.",
-												)
-											: t(
-													"Test data only. Your records stay out of this test.",
-													"بيانات تجريبية فقط. لن تُرسل سجلاتك في هذا الاختبار.",
-												)}
-									</p>
-								</div>
-							</div>
-							<div className="assistant-actions">
-								<Analyze t={t} />
-								<a className="btn-secondary" href="#operations">
-									{t("Usage and limits", "الاستهلاك والحدود")}
-								</a>
-							</div>
-						</section>
-					)}
-					<p className="page-note">
-						{t(
-							"Search your authorized sources without sending this query to Gemini.",
-							"ابحث في المصادر المصرح بها دون إرسال البحث إلى جيميني.",
-						)}
-					</p>
-				</>
-			)}
-			<div className={search ? "filter-bar" : "search-bar"}>
-				<div className="search-field">
-					<Search className="search-icon" aria-hidden="true" />
-					<input
-						type="search"
-						aria-label={t("Search", "بحث")}
-						placeholder={t("Search…", "بحث…")}
-						value={q}
-						maxLength={150}
-						onChange={(e) => set(e.target.value)}
-					/>
-				</div>
-				{search && (
-					<label>
-						{t("Record type", "نوع السجل")}
-						<select value={category} onChange={(e) => choose(e.target.value)}>
-							<option value="">{t("All types", "كل الأنواع")}</option>
-							{Object.entries(labels)
-								.filter(([k]) => me.role === "admin" || k !== "proposal")
-								.map(([k, l]) => (
-									<option key={k} value={k}>
-										{l}
-									</option>
-								))}
-						</select>
-					</label>
-				)}
-			</div>
-			{kind === "proposal" && (
-				<div className="tabs">
-					{[
-						["", t("All", "الكل")],
-						["pending", t("Pending", "بانتظار المراجعة")],
-						["snoozed", t("Snoozed", "مؤجل")],
-						["approved", t("Approved", "معتمد")],
-						["rejected", t("Rejected", "مرفوض")],
-					].map(([k, label]) => (
-						<button
-							type="button"
-							key={k}
-							aria-pressed={filter === k}
-							onClick={() => filterBy(k)}
-						>
-							{label}
-						</button>
-					))}
-				</div>
-			)}
-			{["task", "request"].includes(kind) && (
-				<div className="tabs">
-					{[
-						["", t("All", "الكل")],
-						["mine", t("Assigned to me", "مسندة إلي")],
-						["overdue", t("Overdue", "متأخرة")],
-						["completed", t("Completed", "مكتملة")],
-					].map(([key, label]) => (
-						<button
-							key={key}
-							type="button"
-							aria-pressed={filter === key}
-							onClick={() => filterBy(key)}
-						>
-							{label}
-						</button>
-					))}
-				</div>
-			)}
-			{list.isPending || term !== q.trim() ? (
-				loading
-			) : list.error ? (
-				error
-			) : rows.length ? (
-				<div className="record-list">
-					{rows.map((r) => {
-						const [RowIcon, tone] = rowVisual(r);
-						return (
-							<a className="record-row" href={"#view/" + r.id} key={r.id}>
-								<span className={"record-icon " + tone} aria-hidden="true">
-									<RowIcon />
-								</span>
-								<span className="record-body">
-									<strong className="record-title">{r.title}</strong>
-									<small className="record-meta">
-										<span className="meta-pill">{labels[r.kind]}</span>
-										<span className="meta-pill">
-											{stateLabel(r.state, t)}
-										</span>
-										{r.start && (
-											<span>
-												{new Date(r.start).toLocaleString(t("en", "ar"), {
-													timeZone: me.timezone,
-												})}
-											</span>
-										)}
-									</small>
-								</span>
-								<ChevronRight className="record-arrow" />
+				{hub.includes(kind) && (
+					<div className="tabs">
+						{hub.map((k) => (
+							<a
+								key={k}
+								aria-current={k === kind ? "page" : undefined}
+								href={"#" + k}
+							>
+								{labels[k as Kind]}
 							</a>
-						);
-					})}
+						))}
+					</div>
+				)}
+				{kind === "message" && <ImportChat t={t} refresh={refresh} />}
+				{["message", "draft"].includes(kind) && (
+					<div className="tabs">
+						<a
+							aria-current={kind === "message" ? "page" : undefined}
+							href="#message"
+						>
+							{labels.message}
+						</a>
+						<a
+							aria-current={kind === "draft" ? "page" : undefined}
+							href="#draft"
+						>
+							{labels.draft}
+						</a>
+					</div>
+				)}
+				{page === "assistant" && (
+					<>
+						<Chat t={t} zone={me.timezone} />
+						{me.role === "admin" && (
+							<section className="brief assistant-gemini">
+								<div className="assistant-gemini-head">
+									<span className="record-icon icon-indigo" aria-hidden="true">
+										<Sparkles />
+									</span>
+									<div>
+										<h2>{t("AI analysis", "التحليل الذكي")}</h2>
+										<p>
+											{me.geminiPrivacyApproved
+												? t(
+														"Shared messages and notes only.",
+														"الرسائل والملاحظات المشتركة فقط.",
+													)
+												: t(
+														"Test data only. Your records stay out of this test.",
+														"بيانات تجريبية فقط. لن تُرسل سجلاتك في هذا الاختبار.",
+													)}
+										</p>
+									</div>
+								</div>
+								<div className="assistant-actions">
+									<Analyze t={t} />
+									<a className="btn-secondary" href="#operations">
+										{t("Usage and limits", "الاستهلاك والحدود")}
+									</a>
+								</div>
+							</section>
+						)}
+						<p className="page-note">
+							{t(
+								"Search your authorized sources without sending this query to Gemini.",
+								"ابحث في المصادر المصرح بها دون إرسال البحث إلى جيميني.",
+							)}
+						</p>
+					</>
+				)}
+				<div className={search ? "filter-bar" : "search-bar"}>
+					<div className="search-field">
+						<Search className="search-icon" aria-hidden="true" />
+						<input
+							type="search"
+							// Ctrl+K lands here
+							// biome-ignore lint/a11y/noAutofocus: opened on purpose by the shortcut
+							autoFocus={page === "search"}
+							aria-label={t("Search", "بحث")}
+							placeholder={t("Search…", "بحث…")}
+							value={q}
+							maxLength={150}
+							onChange={(e) => set(e.target.value)}
+						/>
+					</div>
+					{search && (
+						<label>
+							{t("Record type", "نوع السجل")}
+							<select value={category} onChange={(e) => choose(e.target.value)}>
+								<option value="">{t("All types", "كل الأنواع")}</option>
+								{Object.entries(labels)
+									.filter(([k]) => me.role === "admin" || k !== "proposal")
+									.map(([k, l]) => (
+										<option key={k} value={k}>
+											{l}
+										</option>
+									))}
+							</select>
+						</label>
+					)}
 				</div>
-			) : (
-				empty
-			)}
-			{list.hasNextPage && (
-				<button
-					type="button"
-					className="btn-secondary load-more"
-					onClick={() => list.fetchNextPage()}
-				>
-					{t("More", "المزيد")}
-				</button>
-			)}
+				{kind === "proposal" && (
+					<div className="tabs">
+						{[
+							["", t("All", "الكل")],
+							["pending", t("Pending", "بانتظار المراجعة")],
+							["snoozed", t("Snoozed", "مؤجل")],
+							["approved", t("Approved", "معتمد")],
+							["rejected", t("Rejected", "مرفوض")],
+						].map(([k, label]) => (
+							<button
+								type="button"
+								key={k}
+								aria-pressed={filter === k}
+								onClick={() => filterBy(k)}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+				)}
+				{["task", "request"].includes(kind) && (
+					<div className="tabs">
+						{[
+							["", t("All", "الكل")],
+							["mine", t("Assigned to me", "مسندة إلي")],
+							["overdue", t("Overdue", "متأخرة")],
+							["completed", t("Completed", "مكتملة")],
+						].map(([key, label]) => (
+							<button
+								key={key}
+								type="button"
+								aria-pressed={filter === key}
+								onClick={() => filterBy(key)}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+				)}
+				{list.isPending || term !== q.trim() ? (
+					loading
+				) : list.error ? (
+					error
+				) : rows.length ? (
+					<div className="record-list">
+						{rows.map((r) => {
+							const [RowIcon, tone] = rowVisual(r);
+							return (
+								<a className="record-row" href={"#view/" + r.id} key={r.id}>
+									<span className={"record-icon " + tone} aria-hidden="true">
+										<RowIcon />
+									</span>
+									<span className="record-body">
+										<strong className="record-title">{r.title}</strong>
+										<small className="record-meta">
+											<span className="meta-pill">{labels[r.kind]}</span>
+											<span className="meta-pill">
+												{stateLabel(r.state, t)}
+											</span>
+											{r.start && (
+												<span>
+													{new Date(r.start).toLocaleString(t("en", "ar"), {
+														timeZone: me.timezone,
+													})}
+												</span>
+											)}
+										</small>
+									</span>
+									<ChevronRight className="record-arrow" />
+								</a>
+							);
+						})}
+					</div>
+				) : (
+					empty
+				)}
+				{list.hasNextPage && (
+					<button
+						type="button"
+						className="btn-secondary load-more"
+						onClick={() => list.fetchNextPage()}
+					>
+						{t("More", "المزيد")}
+					</button>
+				)}
 			</section>
 		</div>
 	);
@@ -490,6 +498,13 @@ function Editor({
 	const [msg, report] = useState("");
 	const [busy, wait] = useState(false);
 	const [dirty, mark] = useState(false);
+	// the assistant hands over a suggested task title once
+	const [prefill] = useState(() => {
+		if (r || kind !== "task") return "";
+		const v = sessionStorage.getItem("prefill") || "";
+		sessionStorage.removeItem("prefill");
+		return v;
+	});
 	const initial = useRef("");
 	const revision = useRef(r?.version ?? 0);
 	const [repeat, setRepeat] = useState(false);
@@ -639,7 +654,7 @@ function Editor({
 						required
 						name="title"
 						maxLength={180}
-						defaultValue={r?.title}
+						defaultValue={r ? r.title : prefill}
 					/>
 				</label>
 				<label>

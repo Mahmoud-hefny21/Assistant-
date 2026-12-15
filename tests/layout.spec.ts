@@ -92,6 +92,17 @@ for (const role of ["admin", "owner"] as const)
 		} else {
 			await expect(preview).toHaveCount(0);
 			await expect(page.locator('a[href="#operations"]')).toHaveCount(0);
+			const ask = page.getByLabel("Ask your assistant");
+			await ask.fill("What is overdue?");
+			await ask.press("Enter");
+			await expect(page.locator(".chat-a").first()).toContainText(/overdue/i);
+			await page.screenshot({
+				path: "test-results/chat-en.png",
+				fullPage: true,
+			});
+			await page.keyboard.press("Control+k");
+			await expect(page.getByRole("searchbox")).toBeFocused();
+			await page.locator(".brand").click();
 		}
 		await page.locator(".quick a").nth(1).click();
 		const toast = page.locator(".feedback-toast");
@@ -401,5 +412,7 @@ test("review an internal briefing and show authorized decisions and replies", as
 	);
 	await page.locator('nav a[href="#assistant"]').click();
 	await expect(page.getByRole("searchbox")).toBeVisible();
-	await expect(page.locator("main button.primary")).toHaveCount(0);
+	// the owner can chat locally but never start AI analysis
+	await expect(page.locator(".provider-panel")).toHaveCount(0);
+	await expect(page.locator(".chat")).toBeVisible();
 });

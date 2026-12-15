@@ -24,7 +24,7 @@ app.use(
 		},
 	}),
 );
-app.use("/api", (req, res, next) => {
+app.use("/api", (_req, res, next) => {
 	res.set({ "Cache-Control": "no-store", "X-Request-ID": randomUUID() });
 	next();
 });

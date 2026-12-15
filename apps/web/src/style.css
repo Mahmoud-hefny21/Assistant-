@@ -294,7 +294,7 @@ nav a {
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 }
-.brief svg:last-child,
+.brief > a > svg:last-child,
 .line svg:last-child,
 .ask svg:last-child {
 	margin-inline-start: auto;
@@ -2066,4 +2066,160 @@ blockquote {
 summary {
 	cursor: pointer;
 	padding-block: 12px;
+}
+
+/* Owner focus card, ask box and assistant chat (tokens only, logical properties for RTL) */
+.focus {
+	padding-block: 8px;
+}
+.focus .line small,
+.chat-a .line small {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+.progress-line progress {
+	inline-size: 96px;
+	block-size: 8px;
+	margin-inline-start: auto;
+	accent-color: var(--green);
+}
+.ask-form {
+	max-width: none;
+	margin-inline: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	border-radius: 12px;
+	background: var(--card);
+	box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
+}
+.ask-form input {
+	flex: 1;
+	min-width: 0;
+	margin-top: 0;
+	border: 0;
+	background: transparent;
+}
+.ask-form button {
+	padding: 0;
+	background: none;
+	margin-inline-start: auto;
+}
+.chat {
+	margin-bottom: 18px;
+	padding: 20px;
+	border-radius: 16px;
+	border: 1px solid rgb(113 100 223 / 0.22);
+	background: linear-gradient(135deg, var(--ai) 0%, #f5f7ff 100%);
+}
+.dark .chat {
+	border-color: rgb(167 139 250 / 0.28);
+	background: linear-gradient(135deg, var(--ai) 0%, #1e293b 100%);
+}
+.chat h2 {
+	gap: 8px;
+	justify-content: flex-start;
+	margin: 0 0 6px;
+}
+.chat h2 svg:last-child {
+	margin-inline-start: 0;
+}
+.chat-note {
+	color: var(--muted);
+	font-size: 13px;
+	line-height: 1.5;
+	margin: 0;
+	-webkit-line-clamp: unset;
+}
+.chat-prompts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 14px 0;
+}
+.chat-prompts button {
+	min-height: 36px;
+	padding: 6px 14px;
+	border-radius: 999px;
+	border: 1px solid var(--line);
+	background: var(--card);
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 500;
+	box-shadow: 0 1px 3px rgb(15 23 42 / 0.05);
+	transition:
+		border-color 0.15s ease,
+		background 0.15s ease,
+		color 0.15s ease,
+		transform 0.15s ease;
+}
+.chat-prompts button:hover {
+	opacity: 1;
+	border-color: rgb(37 99 235 / 0.45);
+	color: var(--blue);
+	transform: translateY(-1px);
+}
+.chat-log {
+	display: grid;
+	gap: 10px;
+	max-block-size: 60vh;
+	overflow-y: auto;
+}
+.chat-log:empty {
+	display: none;
+}
+.chat-q {
+	justify-self: end;
+	margin-inline-start: auto;
+	inline-size: fit-content;
+	max-inline-size: 85%;
+	padding: 9px 14px;
+	border-radius: 14px;
+	background: #2563eb;
+	color: white;
+	font-size: 14px;
+}
+.chat-a {
+	padding: 12px 14px;
+	border-radius: 14px;
+	background: var(--card);
+	border: 1px solid var(--line);
+}
+.chat-a > p {
+	margin: 0 0 6px;
+	-webkit-line-clamp: unset;
+}
+.chat-form {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: none;
+	margin: 14px 0 0;
+}
+.chat-form input {
+	flex: 1;
+	margin-top: 0;
+	background: var(--card);
+	min-height: 44px;
+}
+.chat-form button {
+	flex: none;
+	inline-size: 44px;
+	block-size: 44px;
+	padding: 0;
+	justify-content: center;
+}
+.chat-form button svg,
+.dark .chat-form button svg {
+	margin-inline-start: 0;
+	color: white;
+	width: 18px;
+	height: 18px;
+}
+.focus p.line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
 }

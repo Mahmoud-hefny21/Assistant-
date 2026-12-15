@@ -280,6 +280,16 @@ records.get("/report", async (req, res) => {
 	]);
 	res.json({ overdue, meetings, due: upcoming, briefings });
 });
+const closed = ["completed", "declined", "cancelled", "rejected", "approved"];
+const fields = {
+	id: true,
+	title: true,
+	start: true,
+	end: true,
+	kind: true,
+	priority: true,
+	state: true,
+};
 records.get("/home", async (req, res) => {
 	const u = actor(res);
 	const { from, to } = z
@@ -288,30 +298,13 @@ records.get("/home", async (req, res) => {
 	ensure(+new Date(to) - +new Date(from) <= 90000000, 400, "invalid");
 	const open = {
 		...visible(u),
-		state: {
-			notIn: [
-				"completed",
-				"declined",
-				"cancelled",
-				"rejected",
-				"approved",
-				"snoozed",
-			],
-		},
+		state: { notIn: [...closed, "snoozed"] },
 	};
 	const events: Prisma.ItemWhereInput = {
 		kind: "event",
 		state: { not: "cancelled" },
 		start: { lt: to },
 		end: { gt: from },
-	};
-	const fields = {
-		id: true,
-		title: true,
-		start: true,
-		kind: true,
-		priority: true,
-		state: true,
 	};
 	const [
 		counts,
@@ -323,6 +316,8 @@ records.get("/home", async (req, res) => {
 		alerts,
 		decisions,
 		replies,
+		done,
+		due,
 	] = await Promise.all([
 		db.item.groupBy({ by: ["kind"], where: open, _count: true }),
 		db.item.findMany({
@@ -399,8 +394,19 @@ records.get("/home", async (req, res) => {
 			take: 4,
 			select: { ...fields, parent: { select: { title: true, meta: true } } },
 		}),
+		db.item.count({
+			where: {
+				...visible(u),
+				kind: "task",
+				state: "completed",
+				updated: { gte: from, lt: to },
+			},
+		}),
+		db.item.count({ where: { ...open, kind: "task", start: { lt: to } } }),
 	]);
 	res.json({
+		done,
+		due,
 		counts: Object.fromEntries(counts.map((c) => [c.kind, c._count])),
 		decisions,
 		replies: replies.map(({ parent, ...row }) => ({
@@ -416,6 +422,122 @@ records.get("/home", async (req, res) => {
 		brief,
 		alerts,
 	});
+});
+// Local, deterministic answers over records the caller may already see; nothing leaves the server.
+// shortcut: a fixed 24h day offset (UAE has no DST), use the setup timezone if that changes.
+records.post("/ask", async (req, res) => {
+	const u = actor(res);
+	const { q, from } = z
+		.object({ q: z.string().trim().min(1).max(300), from: z.iso.datetime() })
+		.strict()
+		.parse(req.body);
+	const text = normalize(q);
+	const day = 86400000,
+		start = +new Date(from),
+		now = new Date();
+	const open = { ...visible(u), state: { notIn: closed } };
+	const between = (a: number, b: number) => ({
+		gte: new Date(a),
+		lt: new Date(b),
+	});
+	const find = (where: Prisma.ItemWhereInput, take = 8) =>
+		db.item.findMany({
+			where: { ...open, ...where },
+			select: fields,
+			orderBy: [{ start: "asc" }, { id: "asc" }],
+			take,
+		});
+	if (/remind|فكرني|ذكرني/.test(text))
+		return void res.json({
+			intent: "remind",
+			title: q.slice(0, 180),
+			items: [],
+		});
+	if (/tomorrow|بكر[هة]|غدا/.test(text)) {
+		const items = await find(
+			{
+				kind: { in: ["event", "task"] },
+				start: between(start + day, start + 2 * day),
+			},
+			20,
+		);
+		return void res.json({ intent: "tomorrow", items });
+	}
+	if (/overdue|\blate\b|متاخر|اتاخر|فات/.test(text)) {
+		const items = await find({
+			kind: { in: ["task", "request"] },
+			start: { lt: now },
+		});
+		return void res.json({ intent: "overdue", items });
+	}
+	if (/waiting|reply|respond|مستني|منتظر|ينتظر|(^|\s)رد(\s|$)/.test(text)) {
+		const [drafts, requests] = await Promise.all([
+			find({
+				kind: "draft",
+				state: "open",
+				parent: { ...visible(u), kind: "message" },
+			}),
+			find({ kind: "request", state: "open", assignee: u.id }),
+		]);
+		return void res.json({
+			intent: "waiting",
+			items: [...drafts, ...requests],
+		});
+	}
+	if (/last week|past week|اسبوع/.test(text)) {
+		const win = { gte: new Date(+now - 7 * day), lt: now };
+		const [completed, meetings, messages, briefings] = await Promise.all([
+			db.item.count({
+				where: {
+					...visible(u),
+					kind: "task",
+					state: "completed",
+					updated: win,
+				},
+			}),
+			db.item.count({
+				where: {
+					...visible(u),
+					kind: "event",
+					state: { not: "cancelled" },
+					start: win,
+				},
+			}),
+			db.item.count({
+				where: { ...visible(u), kind: "message", created: win },
+			}),
+			db.item.findMany({
+				where: {
+					...visible(u),
+					kind: "briefing",
+					updated: win,
+					meta: { path: ["origin"], equals: "approved" },
+				},
+				select: fields,
+				orderBy: { updated: "desc" },
+				take: 5,
+			}),
+		]);
+		return void res.json({
+			intent: "week",
+			stats: { completed, meetings, messages },
+			items: briefings,
+		});
+	}
+	const terms = [
+		...new Set(text.split(/\s+/).filter((w) => w.length > 1)),
+	].slice(0, 6);
+	const items = !terms.length
+		? []
+		: await find(
+				{
+					AND: terms.map((term) => ({
+						search: { contains: term.replace(/[\\%_]/g, "\\$&") },
+					})),
+				},
+				6,
+			);
+	res.json({ intent: "search", items });
 });
 records.post("/items{/:id}", async (req, res) => {
 	const u = actor(res),

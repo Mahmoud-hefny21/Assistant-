@@ -36,6 +36,9 @@ import {
 	Globe,
 	Lock,
 	X,
+	Clock,
+	Send,
+	TriangleAlert,
 } from "lucide-react";
 import { request, type Me, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
@@ -132,7 +135,20 @@ function App() {
 			window.scrollTo(0, 0);
 		};
 		window.addEventListener("hashchange", go);
-		return () => window.removeEventListener("hashchange", go);
+		const shortcut = (e: KeyboardEvent) => {
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+				e.preventDefault();
+				location.hash = "search";
+				document
+					.querySelector<HTMLInputElement>('input[type="search"]')
+					?.focus();
+			}
+		};
+		window.addEventListener("keydown", shortcut);
+		return () => {
+			window.removeEventListener("hashchange", go);
+			window.removeEventListener("keydown", shortcut);
+		};
 	}, []);
 	const toggle = (
 		<button
@@ -308,7 +324,13 @@ function App() {
 							</strong>
 						</a>
 						{toggle}
-						<a href="#search" inert={preview} aria-label={t("Search", "بحث")}>
+						<a
+							href="#search"
+							inert={preview}
+							aria-label={t("Search", "بحث")}
+							aria-keyshortcuts="Control+K"
+							title={t("Search (Ctrl+K)", "بحث (Ctrl+K)")}
+						>
 							<Search />
 						</a>
 						<a
@@ -333,7 +355,7 @@ function App() {
 					{(path === "home" || preview) && (
 						<div className="greeting">
 							<h1>
-								{t("Welcome,", "مرحبًا،")}{" "}
+								{greet(me.timezone, t)}{" "}
 								{preview
 									? profile?.name || t("Owner", "صاحبة الشركة")
 									: me.name}
@@ -408,6 +430,28 @@ function App() {
 										<LogOut />
 										{t("Sign out", "خروج")}
 									</button>
+									<button
+										type="button"
+										className="btn-danger"
+										onClick={async () => {
+											if (
+												!confirm(
+													t(
+														"Sign out on every device?",
+														"تسجيل الخروج من كل الأجهزة؟",
+													),
+												)
+											)
+												return;
+											await request("logout", { all: true });
+											channel?.postMessage("logout");
+											cache.clear();
+											location.replace("/");
+										}}
+									>
+										<LogOut />
+										{t("Sign out everywhere", "خروج من كل الأجهزة")}
+									</button>
 								</section>
 							</>
 						) : path === "more" ? (
@@ -455,7 +499,31 @@ function App() {
 		</div>
 	);
 }
+function greet(zone: string, t: T) {
+	const hour = Number(
+		new Intl.DateTimeFormat("en-GB", {
+			timeZone: zone,
+			hour: "numeric",
+			hourCycle: "h23",
+		}).format(new Date()),
+	);
+	return hour < 12
+		? t("Good morning,", "صباح الخير،")
+		: hour < 18
+			? t("Good afternoon,", "مساء الخير،")
+			: t("Good evening,", "مساء الخير،");
+}
+function useMinute() {
+	const [now, tick] = useState(Date.now());
+	useEffect(() => {
+		const timer = setInterval(() => tick(Date.now()), 60000);
+		return () => clearInterval(timer);
+	}, []);
+	return now;
+}
 type HomeData = {
+	done?: number;
+	due?: number;
 	decisions: Entry[];
 	replies: (Entry & { sender: string })[];
 	counts: Record<string, number>;
@@ -550,8 +618,23 @@ function Dashboard({
 		["contact", t("Add contact", "جهة اتصال"), UserPlus],
 		["project", t("New project", "مشروع جديد"), FolderPlus],
 	] as const;
-	function list(rows: Entry[]) {
-		return rows.slice(0, 4).map((r) => (
+	const now = useMinute();
+	const events = d.agenda.filter((r) => r.kind === "event" && r.start);
+	const next = events.find((r) => Date.parse(r.end || r.start || "") > now);
+	const minutes = next?.start
+		? Math.max(0, Math.round((Date.parse(next.start) - now) / 60000))
+		: 0;
+	const clash = events.find(
+		(r, i) =>
+			i > 0 &&
+			r.start &&
+			Date.parse(r.start) < Date.parse(events[i - 1].end || ""),
+	);
+	const doneToday = d.done || 0;
+	const planned = doneToday + (d.due || 0);
+	const moreTasks = (d.counts.task || 0) - 3;
+	function list(rows: Entry[], n = 4) {
+		return rows.slice(0, n).map((r) => (
 			<a className="line" key={r.id} href={"#view/" + r.id}>
 				{r.kind === "event" && r.start ? (
 					<b>{time(r.start)}</b>
@@ -608,6 +691,56 @@ function Dashboard({
 					</a>
 				))}
 			</section>
+			{data && (
+				<section className="focus">
+					{next ? (
+						<a className="line" href={"#view/" + next.id}>
+							<Clock />
+							<span>
+								{t("Next meeting", "الاجتماع القادم")}: {next.title}
+								<small>
+									{minutes > 0
+										? t(
+												`in ${Math.floor(minutes / 60)}h ${minutes % 60}m`,
+												`بعد ${Math.floor(minutes / 60)} س ${minutes % 60} د`,
+											)
+										: t("Now", "الآن")}{" "}
+									· {time(next.start || "")}
+								</small>
+							</span>
+							<ChevronRight />
+						</a>
+					) : (
+						<p className="line">
+							<Clock />
+							<span>
+								{t("No more meetings today", "لا اجتماعات أخرى اليوم")}
+							</span>
+						</p>
+					)}
+					{clash && (
+						<a className="line due-late" href={"#view/" + clash.id}>
+							<TriangleAlert />
+							<span>
+								{t("Schedule conflict", "تعارض في المواعيد")}: {clash.title}
+							</span>
+							<ChevronRight />
+						</a>
+					)}
+					{planned > 0 && (
+						<label className="line progress-line">
+							<CheckCircle2 />
+							<span>
+								{t(
+									`Today's tasks: ${doneToday} of ${planned} done`,
+									`مهام اليوم: ${doneToday} من ${planned} مكتملة`,
+								)}
+							</span>
+							<progress value={doneToday} max={planned} />
+						</label>
+					)}
+				</section>
+			)}
 			<section className="brief">
 				<a
 					href={
@@ -673,9 +806,14 @@ function Dashboard({
 				<section>
 					<h2>
 						<CheckCircle2 />
-						{t("Pending tasks", "المهام المعلقة")}
+						{t("Top priorities", "أهم الأولويات")}
 					</h2>
-					{list(d.tasks)}
+					{list(d.tasks, 3)}
+					{moreTasks > 0 && (
+						<a className="add" href="#task">
+							{t(`+ ${moreTasks} more`, `+ ${moreTasks} أخرى`)}
+						</a>
+					)}
 					{!d.tasks.length && <p>{t("All caught up", "لا مهام معلقة")}</p>}
 					<a className="add" href="#new/task">
 						<Plus />
@@ -709,15 +847,26 @@ function Dashboard({
 					<ChevronRight />
 				</a>
 			</section>
-			<section className="ask">
-				<a href="#assistant">
-					<Sparkles />
-					{admin
-						? t("Assistant search & AI tests", "بحث المساعد واختبار النماذج")
-						: t("Search your workspace", "ابحث في مساحة العمل")}
-					<ChevronRight />
-				</a>
-			</section>
+			<form
+				className="ask ask-form"
+				onSubmit={(e) => {
+					e.preventDefault();
+					const q = String(new FormData(e.currentTarget).get("q") || "").trim();
+					if (q) sessionStorage.setItem("ask", q);
+					location.hash = "assistant";
+				}}
+			>
+				<Sparkles />
+				<input
+					name="q"
+					maxLength={300}
+					aria-label={t("Ask your assistant", "اسأل مساعدك")}
+					placeholder={t("Ask your assistant…", "اسأل مساعدك…")}
+				/>
+				<button type="submit" aria-label={t("Send", "إرسال")}>
+					<Send />
+				</button>
+			</form>
 			{admin && (
 				<section>
 					<a className="line" href="#operations">

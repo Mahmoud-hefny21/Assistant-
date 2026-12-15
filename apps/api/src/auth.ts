@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Router, type Response, type RequestHandler } from "express";
+import { json, Router, type Response, type RequestHandler } from "express";
 import { OAuth2Client, type TokenPayload } from "google-auth-library";
 import { rateLimit } from "express-rate-limit";
 import { db } from "./db.ts";
@@ -28,6 +28,8 @@ const cookie = {
 	sameSite: "lax" as const,
 	path: "/",
 };
+// Idle timeout: each use renews the session, so it only ends after this long unused.
+const maxAge = 30 * 24 * 3600000;
 export const read = (header = "", name = "__Host-session") =>
 	header
 		.split("; ")
@@ -160,8 +162,7 @@ auth.get("/callback", async (req, res) => {
 			return reject("account");
 		throw error;
 	}
-	const key = token(),
-		maxAge = 8 * 3600000;
+	const key = token();
 	await db.$transaction([
 		db.session.deleteMany({
 			where: {
@@ -195,11 +196,33 @@ export const guard: RequestHandler = async (req, res, next) => {
 		401,
 		"login",
 	);
+	// Renew at most hourly so each request does not write to the database.
+	const key = read(req.headers.cookie),
+		{ count } = await db.session.updateMany({
+			where: {
+				hash: hash(key),
+				expires: { lt: new Date(Date.now() + maxAge - 3600000) },
+			},
+			data: { expires: new Date(Date.now() + maxAge) },
+		});
+	if (count) res.cookie("__Host-session", key, { ...cookie, maxAge });
 	next();
 };
-auth.post("/logout", guard, async (req, res) => {
+auth.post("/logout", guard, json({ limit: "1kb" }), async (req, res) => {
+	const all = req.body?.all === true;
 	await db.session.deleteMany({
-		where: { hash: hash(read(req.headers.cookie)) },
+		where: all
+			? { userId: actor(res).id }
+			: { hash: hash(read(req.headers.cookie)) },
 	});
+	if (all)
+		await db.audit.create({
+			data: {
+				userId: actor(res).id,
+				request: res.get("X-Request-ID")!,
+				target: "self",
+				action: "end_sessions",
+			},
+		});
 	res.clearCookie("__Host-session", cookie).json({ ok: true });
 });
