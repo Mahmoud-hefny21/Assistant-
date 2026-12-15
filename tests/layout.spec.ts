@@ -66,8 +66,31 @@ for (const role of ["admin", "owner"] as const)
 			await expect(preview).toHaveCount(0);
 		}
 		await page.locator(".quick a").nth(1).click();
+		const toast = page.locator(".feedback-toast");
+		const dirty = page.locator(".edit-status");
+		const title = page.getByLabel("Title");
+		await title.fill("Temporary");
+		await expect(dirty).toHaveText("Unsaved changes");
+		await title.fill("");
+		await expect(dirty).toHaveCount(0);
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(toast).toContainText("Not saved");
+		await toast.getByRole("button").click();
+		await title.fill("Keep this draft");
+		await page.route(
+			"**/api/v1/items",
+			(route) => route.fulfill({ status: 409, json: { error: "conflict" } }),
+			{ times: 1 },
+		);
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(toast).toContainText("Changes not saved");
+		await expect(title).toHaveValue("Keep this draft");
+		await expect(dirty).toHaveText("Unsaved changes");
+		await toast.getByRole("button").click();
 		await page.getByLabel("Title").fill("Fixture • Contract review");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(toast).toContainText("Saved successfully");
+		await toast.getByRole("button").click();
 		await expect(
 			page.getByText("Fixture • Contract review", { exact: false }).first(),
 		).toBeVisible();
@@ -99,8 +122,27 @@ for (const role of ["admin", "owner"] as const)
 		await expect(page.locator("form")).toBeVisible();
 		if (role === "admin") {
 			await page.getByLabel("Company name").fill("Fixture Office");
+			await expect(dirty).toHaveText("Unsaved changes");
+			await page
+				.locator("input[type=file]")
+				.setInputFiles("public/onesignal-icon.png");
+			await expect(
+				page.getByRole("button", { name: "Remove image" }),
+			).toBeVisible();
 			await page.getByRole("button", { name: "Save & continue" }).click();
+			await expect(toast).toContainText("Saved successfully");
+			await expect(dirty).toHaveCount(0);
+			await toast.getByRole("button").click();
+			await page.getByRole("button", { name: "Back", exact: true }).click();
+			await page.getByRole("button", { name: "Remove image" }).click();
+			await expect(dirty).toHaveText("Unsaved changes");
+			await page.getByRole("button", { name: "Save & continue" }).click();
+			await expect(toast).toContainText("Image removed successfully");
+			await toast.getByRole("button").click();
 			await expect(page.getByLabel("Authorized Google email")).toBeVisible();
+			await page.getByLabel("Authorized Google email").fill("owner@googl.com");
+			await expect(page.getByText(/Personal Gmail accounts/)).toBeVisible();
+			await page.getByLabel("Authorized Google email").fill("");
 			await page.getByRole("button", { name: "AI", exact: true }).click();
 			await expect(
 				page.getByText("Test data only.", { exact: false }),

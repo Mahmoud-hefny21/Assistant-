@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { useMeta } from "./Meta";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -55,7 +56,15 @@ export function SendDraft({ r, t }: { r: Entry; t: T }) {
 				confirm: "send",
 			});
 			set(t("Accepted by provider", "تم قبول الطلب"));
+			notify(t("Accepted by provider", "تم قبول طلب الإرسال"));
 		} catch {
+			notify(
+				t(
+					"Delivery unconfirmed. Check before retrying.",
+					"الإرسال غير مؤكد. تحقق قبل إعادة المحاولة.",
+				),
+				"error",
+			);
 			set(
 				t(
 					"Could not verify delivery. Check sent mail before retrying.",

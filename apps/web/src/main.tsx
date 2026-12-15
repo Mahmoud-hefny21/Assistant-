@@ -30,11 +30,13 @@ import {
 	Inbox,
 	Files,
 	CheckSquare,
+	Square,
 } from "lucide-react";
 import { request, type Me, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import "./style.css";
 import { SignInNotice } from "./SignInNotice";
+import { Feedback } from "./Feedback";
 const Settings = lazy(() =>
 	import("./Settings").then((m) => ({ default: m.Settings })),
 );
@@ -172,6 +174,7 @@ function App() {
 		});
 	return (
 		<div className={compact ? "shell compact" : "shell"}>
+			<Feedback t={t} />
 			<aside inert={preview}>
 				<button
 					type="button"
@@ -401,7 +404,7 @@ function Dashboard({
 				{r.kind === "event" && r.start ? (
 					<b>{time(r.start)}</b>
 				) : r.kind === "task" ? (
-					<CheckSquare />
+					<Square />
 				) : (
 					<Mail />
 				)}

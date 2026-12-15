@@ -1,4 +1,5 @@
 import { Push } from "./Push";
+import { EditStatus, notify } from "./Feedback";
 import { Analyze } from "./Review";
 import { Connections } from "./Connections";
 import { useState } from "react";
@@ -17,6 +18,11 @@ export function Settings({
 }) {
 	const [config, set] = useState(me.config);
 	const [own, change] = useState(me.profile);
+	const [savedConfig, rememberConfig] = useState(config);
+	const [savedProfile, rememberProfile] = useState(own);
+	const dirty =
+		JSON.stringify(config) !== JSON.stringify(savedConfig) ||
+		JSON.stringify(own) !== JSON.stringify(savedProfile);
 	const [step, go] = useState(
 		ownerSetup && me.config ? 1 : (me.config?.step ?? 6),
 	);
@@ -56,23 +62,36 @@ export function Settings({
 	}
 	function photo(value: string, put: (s: string) => void) {
 		return (
-			<label>
-				{t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
-				{value && <img alt="" src={value} width="56" />}
-				<input
-					type="file"
-					accept="image/jpeg,image/png,image/webp"
-					onChange={(e) => {
-						const f = e.target.files?.[0];
-						if (!f) return;
-						if (f.size > 61440)
-							return report(t("Image too large", "الصورة كبيرة"));
-						const r = new FileReader();
-						r.onload = () => put(String(r.result));
-						r.readAsDataURL(f);
-					}}
-				/>
-			</label>
+			<>
+				<label>
+					{t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
+					{value && <img alt="" src={value} width="56" />}
+					<input
+						type="file"
+						accept="image/jpeg,image/png,image/webp"
+						onChange={(e) => {
+							const f = e.target.files?.[0];
+							if (!f) return;
+							e.target.value = "";
+							if (f.size > 61440)
+								return notify(t("Image too large", "الصورة كبيرة"), "error");
+							const r = new FileReader();
+							r.onerror = () =>
+								notify(
+									t("Image could not be read", "تعذر قراءة الصورة"),
+									"error",
+								);
+							r.onload = () => put(String(r.result));
+							r.readAsDataURL(f);
+						}}
+					/>
+				</label>
+				{value && (
+					<button type="button" onClick={() => put("")}>
+						{t("Remove image", "إزالة الصورة")}
+					</button>
+				)}
+			</>
 		);
 	}
 	function lang(value: string, put: (s: "en" | "ar") => void) {
@@ -90,21 +109,37 @@ export function Settings({
 		);
 	}
 	async function save() {
+		if (busy) return;
+		report("");
 		wait(true);
 		try {
+			const removed =
+				step === 6
+					? savedProfile.photo && !own.photo
+					: (savedConfig?.logo && !config?.logo) ||
+						(savedConfig?.owner.photo && !config?.owner.photo);
 			const next = Math.min(step + 1, 5);
-			if (step === 6) await request("profile", own, "PUT");
-			else {
+			if (step === 6) {
+				await request("profile", own, "PUT");
+				rememberProfile(own);
+			} else {
 				await request(
 					"setup",
 					{ version: me.version, data: { ...config, step: next } },
 					"PUT",
 				);
+				rememberConfig(config);
 				go(next);
 			}
 			refresh();
-			report(t("Saved", "تم الحفظ"));
+			if (removed)
+				notify(
+					t("Image removed successfully", "تم حذف الصورة بنجاح"),
+					"removed",
+				);
+			else notify(t("Saved successfully", "تم الحفظ بنجاح"));
 		} catch (e) {
+			notify(t("Changes not saved", "لم يتم حفظ التعديلات"), "error");
 			report(
 				(e as Error).message === "bound"
 					? t("Owner identity is bound", "حساب المالك مرتبط")
@@ -127,6 +162,7 @@ export function Settings({
 								type="button"
 								key={s}
 								aria-pressed={step === i}
+								disabled={busy}
 								onClick={() => {
 									go(i);
 									report("");
@@ -138,6 +174,12 @@ export function Settings({
 				)}
 			</div>
 			<form
+				onInvalid={() =>
+					notify(
+						t("Not saved. Check the fields.", "لم يتم الحفظ. راجع الحقول."),
+						"error",
+					)
+				}
 				onSubmit={(e) => {
 					e.preventDefault();
 					save();
@@ -185,6 +227,17 @@ export function Settings({
 						config.ownerEmail,
 						(ownerEmail) => update({ ownerEmail }),
 						"email",
+					)}
+				{step === 1 &&
+					/@(googl|google|gmai|gmial)\.com$/i.test(
+						config?.ownerEmail || "",
+					) && (
+						<p role="status">
+							{t(
+								"Check the login address. Personal Gmail accounts use @gmail.com. Keep this domain only if it matches the Google account.",
+								"تأكد من بريد الدخول. حسابات جيميل الشخصية تنتهي بـ ‎@gmail.com‎. احتفظ بالنطاق الحالي فقط إذا كان مطابقًا لحساب جوجل.",
+							)}
+						</p>
 					)}
 				{(step === 1 || step === 6) && (
 					<>
@@ -269,7 +322,8 @@ export function Settings({
 						{config?.company} · {config?.ownerEmail} · {config?.timezone}
 					</p>
 				)}
-				<div role="status">{message}</div>
+				<EditStatus t={t} dirty={dirty} busy={busy} />
+				{message && <div role="alert">{message}</div>}
 				<div className="row">
 					{step > 0 && step < 6 && (
 						<button type="button" onClick={() => go(step - 1)}>

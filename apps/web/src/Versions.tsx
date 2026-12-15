@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request, type T } from "./client";
@@ -42,9 +43,11 @@ export function Versions({
 									body: f,
 								});
 								if (!r.ok) throw Error();
+								notify(t("File uploaded successfully", "تم رفع الملف بنجاح"));
 								await q.refetch();
 							} catch {
 								set(true);
+								notify(t("Upload failed", "تعذر رفع الملف"), "error");
 							}
 						}}
 					/>

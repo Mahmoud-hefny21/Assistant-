@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type T, request } from "./client";
@@ -46,9 +47,18 @@ export function Meta({ t }: { t: T }) {
 							return;
 						try {
 							await request("meta", { consent: true, disconnect: connected });
+							notify(
+								connected
+									? t("Disconnected", "تم قطع الاتصال")
+									: t("Connected", "تم الربط"),
+							);
 							set("");
 							await q.refetch();
 						} catch {
+							notify(
+								t("Connection update failed", "تعذر تحديث الاتصال"),
+								"error",
+							);
 							set(
 								t(
 									"Check account and phone verification",

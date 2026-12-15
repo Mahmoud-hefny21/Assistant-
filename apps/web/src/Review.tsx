@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EditStatus, notify } from "./Feedback";
 import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 export function Analyze({ t, id }: { t: T; id?: string }) {
@@ -13,6 +14,7 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 							"analysis",
 							{ id },
 						);
+						notify(t("Analysis complete", "اكتمل التحليل"));
 						set(
 							t("Proposals", "مقترحات") +
 								" " +
@@ -22,6 +24,10 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 								" tokens",
 						);
 					} catch (e) {
+						notify(
+							t("Analysis blocked or failed", "تعذر إكمال التحليل"),
+							"error",
+						);
 						set(
 							t("Analysis blocked or failed", "التحليل محظور أو تعذر") +
 								" · " +
@@ -72,9 +78,11 @@ export function Review({
 				body,
 				confirmed: action === "approved",
 			});
+			notify(t("Decision saved", "تم حفظ القرار"));
 			refresh();
 			location.hash = "proposal";
 		} catch {
+			notify(t("Decision not saved", "لم يتم حفظ القرار"), "error");
 			set(
 				t(
 					"Decision failed. Check source and calendar.",
@@ -103,6 +111,7 @@ export function Review({
 						{t("Details", "التفاصيل")}
 						<textarea value={body} onChange={(e) => edit(e.target.value)} />
 					</label>
+					<EditStatus t={t} dirty={body !== r.body || title !== r.title} />
 					<div className="tabs">
 						{[
 							["approved", t("Approve", "اعتماد")],

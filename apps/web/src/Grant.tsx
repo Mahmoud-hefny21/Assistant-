@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { useState } from "react";
 import type { Entry } from "../../../packages/shared/records";
 import { request, type T, type Me } from "./client";
@@ -38,9 +39,16 @@ export function Grant({
 							allow: !r.viewerId,
 						});
 						set(false);
+						notify(
+							r.viewerId
+								? t("Access revoked", "تم إلغاء الصلاحية")
+								: t("Access granted", "تم منح الصلاحية"),
+							r.viewerId ? "removed" : "success",
+						);
 						refresh();
 					} catch {
 						set(true);
+						notify(t("Access change failed", "تعذر تعديل الصلاحية"), "error");
 					}
 				}}
 			>

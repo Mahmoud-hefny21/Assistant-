@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { Meta } from "./Meta";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +28,14 @@ export function Connections({ t }: { t: T }) {
 		try {
 			const r = await request<{ url?: string }>("google/" + path, { provider });
 			if (r.url) location.assign(r.url);
+			else
+				notify(
+					path.endsWith("disconnect")
+						? t("Disconnected", "تم قطع الاتصال")
+						: t("Sync request completed", "اكتمل طلب المزامنة"),
+				);
 		} catch {
+			notify(t("Google request failed", "تعذر تنفيذ طلب جوجل"), "error");
 			set(
 				t(
 					"Check Google authorization and server configuration.",

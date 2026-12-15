@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { useState } from "react";
 import { preview, type Imported } from "../../../packages/shared/import.ts";
 import { request, type T } from "./client";
@@ -45,11 +46,13 @@ export function ImportChat({ t, refresh }: { t: T; refresh: () => void }) {
 				shared,
 			});
 			report(t("Added", "تمت إضافة") + " " + r.count);
+			notify(t("Import complete", "اكتمل الاستيراد"));
 			set([]);
 			load("");
 			refresh();
 		} catch {
 			report(t("Import failed", "تعذر الاستيراد"));
+			notify(t("Import failed", "تعذر الاستيراد"), "error");
 		}
 	}
 	return (

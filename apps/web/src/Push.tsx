@@ -1,3 +1,4 @@
+import { notify } from "./Feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type T, request } from "./client";
@@ -66,6 +67,7 @@ export function Push({ t }: { t: T }) {
 				await sdk.Notifications.requestPermission();
 				if (Notification.permission !== "granted") {
 					set(t("Permission denied", "تم رفض الإذن"));
+					notify(t("Permission denied", "تم رفض الإذن"), "error");
 					return;
 				}
 				await subscription.optIn();
@@ -82,8 +84,13 @@ export function Push({ t }: { t: T }) {
 			await request("push", { action, id: subscription.id });
 			if (action === "unsubscribe") await subscription.optOut();
 			set(t("Request completed", "تم تنفيذ الطلب"));
+			notify(t("Request completed", "تم تنفيذ الطلب"));
 		} catch {
 			set(t("Could not update push notifications", "تعذر تحديث الإشعارات"));
+			notify(
+				t("Could not update push notifications", "تعذر تحديث الإشعارات"),
+				"error",
+			);
 		}
 	}
 	return (

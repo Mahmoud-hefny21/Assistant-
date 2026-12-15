@@ -7,7 +7,8 @@ import { Agenda } from "./Agenda";
 import { Versions } from "./Versions";
 import { Related } from "./Related";
 import { Analyze, Review } from "./Review";
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
+import { EditStatus, notify } from "./Feedback";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus, ChevronRight, Lock } from "lucide-react";
 import { request, type Me, type T } from "./client";
@@ -101,7 +102,19 @@ export default function Records(props: Props) {
 										type="button"
 										className="line"
 										onClick={async () => {
-											await request("alerts/" + a.id, {});
+											try {
+												await request("alerts/" + a.id, {});
+											} catch {
+												return notify(
+													t(
+														"Could not mark as read",
+														"تعذر تحديد الإشعار كمقروء",
+													),
+													"error",
+												);
+											}
+											if (!a.read)
+												notify(t("Marked as read", "تم التحديد كمقروء"));
 											refresh();
 											location.hash = "view/" + a.itemId;
 										}}
@@ -235,6 +248,11 @@ function Editor({
 }: Props & { entry?: Entry; kind: Kind }) {
 	const [msg, report] = useState("");
 	const [busy, wait] = useState(false);
+	const [dirty, mark] = useState(false);
+	const initial = useRef("");
+	const capture = useCallback((form: HTMLFormElement | null) => {
+		if (form) initial.current = JSON.stringify([...new FormData(form)]);
+	}, []);
 	const event = kind === "event",
 		task = kind === "task" || kind === "request";
 	const date = (s: string | null | undefined) =>
@@ -284,6 +302,7 @@ function Editor({
 			</section>
 		);
 	async function save(form: HTMLFormElement) {
+		if (busy) return;
 		const f = new FormData(form);
 		const value = (s: string) => String(f.get(s) || "");
 		const timestamp = (s: string) =>
@@ -293,6 +312,7 @@ function Editor({
 			!confirm(t("Confirm cancellation?", "تأكيد الإلغاء؟"))
 		)
 			return;
+		report("");
 		wait(true);
 		try {
 			await request("items" + (r ? "/" + r.id : ""), {
@@ -311,9 +331,16 @@ function Editor({
 					? { frequency: value("repeat"), count: Number(value("count")) }
 					: undefined,
 			});
+			mark(false);
+			notify(
+				value("state") === "cancelled"
+					? t("Cancelled successfully", "تم الإلغاء بنجاح")
+					: t("Saved successfully", "تم الحفظ بنجاح"),
+			);
 			refresh();
 			location.hash = kind;
 		} catch (e) {
+			notify(t("Changes not saved", "لم يتم حفظ التعديلات"), "error");
 			report(
 				(e as Error).message === "conflict"
 					? t(
@@ -334,6 +361,20 @@ function Editor({
 			{r && <Grant r={r} t={t} me={me} refresh={refresh} />}
 			{r && kind === "document" && <Versions id={r.id} t={t} />}
 			<form
+				ref={capture}
+				onChange={(e) => {
+					report("");
+					mark(
+						JSON.stringify([...new FormData(e.currentTarget)]) !==
+							initial.current,
+					);
+				}}
+				onInvalid={() =>
+					notify(
+						t("Not saved. Check the fields.", "لم يتم الحفظ. راجع الحقول."),
+						"error",
+					)
+				}
 				onSubmit={(e) => {
 					e.preventDefault();
 					save(e.currentTarget);
@@ -362,6 +403,7 @@ function Editor({
 					{t("Visibility", "الخصوصية")}
 					<select
 						disabled={!!r || !!parent}
+						name="scope"
 						value={scope}
 						onChange={(e) => visibility(e.target.value)}
 					>
@@ -474,7 +516,8 @@ function Editor({
 					me.role === "admin" &&
 					kind === "note" &&
 					r.scope === "shared" && <Analyze t={t} id={r.id} />}
-				<p role="alert">{msg}</p>
+				<EditStatus t={t} dirty={dirty} busy={busy} />
+				{msg && <p role="alert">{msg}</p>}
 				<div className="row">
 					<a href={"#" + kind}>{t("Back", "رجوع")}</a>
 					<button type="submit" className="primary" disabled={busy}>
