@@ -281,76 +281,88 @@ export function Settings({
 					{sections[step][0]}
 				</h2>
 				{config && step === 0 && (
-					<>
-						{field(t("Company name", "اسم الشركة"), config.company, (company) =>
-							update({ company }),
-						)}
-						{field(t("Industry", "المجال"), config.industry, (industry) =>
-							update({ industry }),
-						)}
-						{field(t("Country", "الدولة"), config.country, (country) =>
-							update({ country }),
-						)}
-						{field(t("Contact", "بيانات التواصل"), config.contact, (contact) =>
-							update({ contact }),
-						)}
-						{field(
-							t("Time zone", "المنطقة الزمنية"),
-							config.timezone,
-							(timezone) => update({ timezone }),
-						)}
-						{lang(config.language, (language) => update({ language }))}
-					</>
+					<div className="settings-group">
+						<div className="settings-grid">
+							{field(
+								t("Company name", "اسم الشركة"),
+								config.company,
+								(company) => update({ company }),
+							)}
+							{field(t("Industry", "المجال"), config.industry, (industry) =>
+								update({ industry }),
+							)}
+							{field(t("Country", "الدولة"), config.country, (country) =>
+								update({ country }),
+							)}
+							{field(
+								t("Contact", "بيانات التواصل"),
+								config.contact,
+								(contact) => update({ contact }),
+							)}
+							{field(
+								t("Time zone", "المنطقة الزمنية"),
+								config.timezone,
+								(timezone) => update({ timezone }),
+							)}
+							{lang(config.language, (language) => update({ language }))}
+						</div>
+					</div>
 				)}
 				{step === 1 && config && (
-					<a
-						className="btn-secondary"
-						href="#owner-preview"
-						target="_blank"
-						rel="noreferrer"
-					>
-						{t(
-							"Preview saved owner dashboard",
-							"معاينة صفحة صاحبة الشركة المحفوظة",
-						)}
-					</a>
-				)}
-				{step === 1 &&
-					config &&
-					field(
-						t("Authorized Google email", "بريد الدخول المصرح"),
-						config.ownerEmail,
-						(ownerEmail) => update({ ownerEmail }),
-						"email",
-					)}
-				{step === 1 &&
-					/@(googl|google|gmai|gmial)\.com$/i.test(
-						config?.ownerEmail || "",
-					) && (
-						<p role="status">
-							{t(
-								"Check the login address. Personal Gmail accounts use @gmail.com. Keep this domain only if it matches the Google account.",
-								"تأكد من بريد الدخول. حسابات جيميل الشخصية تنتهي بـ ‎@gmail.com‎. احتفظ بالنطاق الحالي فقط إذا كان مطابقًا لحساب جوجل.",
-							)}
-						</p>
-					)}
-				{(step === 1 || step === 6) && (
-					<>
-						{field(t("Full name", "الاسم الكامل"), person.name, (name) =>
-							edit({ name }),
-						)}
-						{field(t("Title", "المنصب"), person.title, (title) =>
-							edit({ title }),
-						)}
+					<div className="settings-group">
+						<div className="row settings-subhead">
+							<a
+								className="btn-secondary"
+								href="#owner-preview"
+								target="_blank"
+								rel="noreferrer"
+							>
+								{t(
+									"Preview saved owner dashboard",
+									"معاينة صفحة صاحبة الشركة المحفوظة",
+								)}
+							</a>
+						</div>
 						{field(
-							"WhatsApp (+971…)",
-							person.phone,
-							(phone) => edit({ phone }),
-							"tel",
+							t("Authorized Google email", "بريد الدخول المصرح"),
+							config.ownerEmail,
+							(ownerEmail) => update({ ownerEmail }),
+							"email",
 						)}
-						{field("Gmail", person.gmail, (gmail) => edit({ gmail }), "email")}
-						{lang(person.language, (language) => edit({ language }))}
-						<label>
+						{/@(googl|google|gmai|gmial)\.com$/i.test(
+							config?.ownerEmail || "",
+						) && (
+							<p role="status">
+								{t(
+									"Check the login address. Personal Gmail accounts use @gmail.com. Keep this domain only if it matches the Google account.",
+									"تأكد من بريد الدخول. حسابات جيميل الشخصية تنتهي بـ ‎@gmail.com‎. احتفظ بالنطاق الحالي فقط إذا كان مطابقًا لحساب جوجل.",
+								)}
+							</p>
+						)}
+					</div>
+				)}
+				{(step === 1 || step === 6) && (
+					<div className="settings-group">
+						<h3 className="settings-group-title">
+							{t("Personal details", "البيانات الشخصية")}
+						</h3>
+						<div className="settings-grid">
+							{field(t("Full name", "الاسم الكامل"), person.name, (name) =>
+								edit({ name }),
+							)}
+							{field(t("Title", "المنصب"), person.title, (title) =>
+								edit({ title }),
+							)}
+							{field(
+								"WhatsApp (+971…)",
+								person.phone,
+								(phone) => edit({ phone }),
+								"tel",
+							)}
+							{field("Gmail", person.gmail, (gmail) => edit({ gmail }), "email")}
+							{lang(person.language, (language) => edit({ language }))}
+						</div>
+						<label className="settings-check">
 							<input
 								type="checkbox"
 								checked={person.reminders}
@@ -358,14 +370,28 @@ export function Settings({
 							/>
 							{t("24-hour reminders", "التذكير قبل ٢٤ ساعة")}
 						</label>
-					</>
+					</div>
 				)}
-				{step === 6 && <Push t={t} />}
-				{(step === 2 || step === 6) && <Connections t={t} />}
-				{config && step === 3 && <Analyze t={t} />}
+				{step === 6 && (
+					<div className="settings-group">
+						<h3 className="settings-group-title">
+							{t("Push notifications", "إشعارات الدفع")}
+						</h3>
+						<Push t={t} />
+					</div>
+				)}
+				{(step === 2 || step === 6) && (
+					<div className="settings-group">
+						<h3 className="settings-group-title">
+							{t("Connected accounts", "الحسابات المتصلة")}
+						</h3>
+						<Connections t={t} />
+					</div>
+				)}
 				{config && step === 3 && (
-					<>
-						<p>
+					<div className="settings-group">
+						<Analyze t={t} />
+						<p className="page-note">
 							{me.geminiPrivacyApproved
 								? t(
 										"Privacy approval covers shared messages and notes only.",
@@ -376,16 +402,18 @@ export function Settings({
 										"بيانات تجريبية فقط. لن نرسل الرسائل أو الملاحظات إلى جيميني قبل الموافقة على الخصوصية. يمكنك متابعة الإعداد.",
 									)}
 						</p>
-						{field(t("Model", "النموذج"), config.model, (model) =>
-							update({ model }),
-						)}
-						{field(
-							t("Daily request limit", "الحد اليومي"),
-							String(config.daily),
-							(v) => update({ daily: Number(v) }),
-							"number",
-						)}
-						<label>
+						<div className="settings-grid">
+							{field(t("Model", "النموذج"), config.model, (model) =>
+								update({ model }),
+							)}
+							{field(
+								t("Daily request limit", "الحد اليومي"),
+								String(config.daily),
+								(v) => update({ daily: Number(v) }),
+								"number",
+							)}
+						</div>
+						<label className="settings-check">
 							<input
 								type="checkbox"
 								checked={config.paused}
@@ -393,11 +421,11 @@ export function Settings({
 							/>
 							{t("Pause analysis", "إيقاف التحليل")}
 						</label>
-					</>
+					</div>
 				)}
 				{step === 4 && (
-					<>
-						<label>
+					<div className="settings-group">
+						<label className="settings-check">
 							<input
 								type="checkbox"
 								checked={person.reminders}
@@ -409,28 +437,36 @@ export function Settings({
 							)}
 						</label>
 						<Push t={t} />
-					</>
+					</div>
 				)}
 				{step === 5 && (
-					<p>
-						{config?.company} · {config?.ownerEmail} · {config?.timezone}
-					</p>
+					<div className="settings-group">
+						<p className="settings-review-summary">
+							{config?.company} · {config?.ownerEmail} · {config?.timezone}
+						</p>
+					</div>
 				)}
-				<EditStatus t={t} dirty={dirty} busy={busy} />
 				{message && <div role="alert">{message}</div>}
 				<div className="row form-actions">
-					{step > 0 && step < 6 && (
-						<button
-							type="button"
-							className="btn-secondary"
-							onClick={() => go(step - 1)}
-						>
-							{t("Back", "رجوع")}
+					<div className="form-status">
+						<EditStatus t={t} dirty={dirty} busy={busy} />
+					</div>
+					<div className="form-buttons">
+						{step > 0 && step < 6 && (
+							<button
+								type="button"
+								className="btn-secondary"
+								onClick={() => go(step - 1)}
+							>
+								{t("Back", "رجوع")}
+							</button>
+						)}
+						<button className="primary" disabled={busy} type="submit">
+							{step < 5
+								? t("Save & continue", "حفظ ومتابعة")
+								: t("Save", "حفظ")}
 						</button>
-					)}
-					<button className="primary" disabled={busy} type="submit">
-						{step < 5 ? t("Save & continue", "حفظ ومتابعة") : t("Save", "حفظ")}
-					</button>
+					</div>
 				</div>
 			</form>
 		</section>

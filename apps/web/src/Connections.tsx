@@ -1,3 +1,4 @@
+import { CalendarDays, Mail, Send } from "lucide-react";
 import { notify } from "./Feedback";
 import { Meta } from "./Meta";
 import { useState } from "react";
@@ -50,6 +51,11 @@ export function Connections({ t }: { t: T }) {
 			wait(false);
 		}
 	}
+	const providers = [
+		["gmail", "Gmail", Mail, "icon-blue"],
+		["calendar", "Google Calendar", CalendarDays, "icon-emerald"],
+		["send", t("Gmail sending", "إرسال جيميل"), Send, "icon-indigo"],
+	] as const;
 	return (
 		<div className="connections-box">
 			<p className="page-note">
@@ -58,76 +64,92 @@ export function Connections({ t }: { t: T }) {
 					"استيراد للقراءة فقط. المحتوى المستورد متاح لك وحدك.",
 				)}
 			</p>
-			{["gmail", "calendar", "send"].map((k) => (
-				<div key={k} className="connection-card">
-					<button
-						type="button"
-						className="btn-secondary"
-						disabled={busy}
-						onClick={() => act("connect", k)}
-					>
-						{t("Connect", "ربط")}{" "}
-						{k === "gmail"
-							? "Gmail"
-							: k === "send"
-								? t("Gmail sending", "إرسال جيميل")
-								: "Google Calendar"}
-					</button>
-					{q.data
-						?.filter((a) => a.provider === k)
-						.map((a) => (
-							<div key={a.id} className="connection-account">
-								<span className="connection-meta">
-									{a.address} · {a.status}{" "}
-									{a.synced && new Date(a.synced).toLocaleString()}
-								</span>
-								{a.status !== "revoked" && (
-									<div className="row connection-actions">
-										<button
-											type="button"
-											className="btn-secondary"
-											hidden={k === "send"}
-											disabled={busy}
-											onClick={() => act(a.id + "/sync", k)}
-										>
-											{t("Sync next batch", "مزامنة الدفعة التالية")}
-										</button>
-										{k !== "send" && (
+			<div className="connections-grid">
+				{providers.map(([k, label, Icon, tone]) => (
+					<div key={k} className="connection-card">
+						<div className="connection-head">
+							<span className={"record-icon " + tone} aria-hidden="true">
+								<Icon />
+							</span>
+							<div className="connection-title">
+								<strong>{label}</strong>
+								<small>
+									{q.data?.some(
+										(a) => a.provider === k && a.status !== "revoked",
+									)
+										? t("Connected", "متصل")
+										: t("Not connected", "غير متصل")}
+								</small>
+							</div>
+						</div>
+						<button
+							type="button"
+							className="btn-secondary"
+							disabled={busy}
+							onClick={() => act("connect", k)}
+						>
+							{t("Connect", "ربط")} {label}
+						</button>
+						{q.data
+							?.filter((a) => a.provider === k)
+							.map((a) => (
+								<div key={a.id} className="connection-account">
+									<span className="connection-meta">
+										{a.address} · {a.status}{" "}
+										{a.synced && new Date(a.synced).toLocaleString()}
+									</span>
+									{a.status !== "revoked" && (
+										<div className="row connection-actions">
 											<button
 												type="button"
+												className="btn-secondary"
+												hidden={k === "send"}
 												disabled={busy}
-												aria-pressed={a.automatic}
-												onClick={() =>
-													act(a.id + (a.automatic ? "/disable" : "/enable"), k)
-												}
+												onClick={() => act(a.id + "/sync", k)}
 											>
-												{a.automatic
-													? t(
-															"Stop background sync",
-															"إيقاف المزامنة في الخلفية",
-														)
-													: t(
-															"Enable background sync",
-															"تفعيل المزامنة في الخلفية",
-														)}
+												{t("Sync next batch", "مزامنة الدفعة التالية")}
 											</button>
-										)}
-										<button
-											type="button"
-											className="btn-danger"
-											disabled={busy}
-											onClick={() => act(a.id + "/disconnect", k)}
-										>
-											{t("Disconnect", "قطع الاتصال")}
-										</button>
-									</div>
-								)}
-							</div>
-						))}
-				</div>
-			))}
+											{k !== "send" && (
+												<button
+													type="button"
+													className="btn-secondary"
+													disabled={busy}
+													aria-pressed={a.automatic}
+													onClick={() =>
+														act(
+															a.id + (a.automatic ? "/disable" : "/enable"),
+															k,
+														)
+													}
+												>
+													{a.automatic
+														? t(
+																"Stop background sync",
+																"إيقاف المزامنة في الخلفية",
+															)
+														: t(
+																"Enable background sync",
+																"تفعيل المزامنة في الخلفية",
+															)}
+												</button>
+											)}
+											<button
+												type="button"
+												className="btn-danger"
+												disabled={busy}
+												onClick={() => act(a.id + "/disconnect", k)}
+											>
+												{t("Disconnect", "قطع الاتصال")}
+											</button>
+										</div>
+									)}
+								</div>
+							))}
+					</div>
+				))}
+				<Meta t={t} />
+			</div>
 			<p role="status">{q.error ? t("Unavailable", "غير متاح") : msg}</p>
-			<Meta t={t} />
 		</div>
 	);
 }

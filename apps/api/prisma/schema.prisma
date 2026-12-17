@@ -45,6 +45,8 @@ model User {
   role     Role      @unique
   name     String
   profile  Json      @default("{}")
+  booking  String?   @unique
+  mcp      String?   @unique
   sessions Session[]
   items    Item[]
   assigned Item[]    @relation("assigned")

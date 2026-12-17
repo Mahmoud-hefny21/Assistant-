@@ -15,6 +15,7 @@
     "e2e": "tsx tests/run.ts browser"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@tanstack/react-query": "5",
@@ -25,6 +26,7 @@
     "helmet": "8",
     "lucide-react": "latest",
     "pg-boss": "12",
+    "qrcode": "^1.5.4",
     "react": "19",
     "react-dom": "19",
     "socket.io": "4",
@@ -38,6 +40,7 @@
     "@tailwindcss/vite": "4",
     "@types/express": "5",
     "@types/node": "24",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "19",
     "@types/react-dom": "19",
     "embedded-postgres": "latest",

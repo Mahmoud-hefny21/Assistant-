@@ -329,7 +329,7 @@ export default function Records(props: Props) {
 				)}
 				{page === "assistant" && (
 					<>
-						<Chat t={t} zone={me.timezone} />
+						<Chat t={t} zone={me.timezone} uid={me.id} />
 						{me.role === "admin" && (
 							<section className="brief assistant-gemini">
 								<div className="assistant-gemini-head">
@@ -539,6 +539,9 @@ function Editor({
 				)}
 				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
 				{!readOnly && kind === "message" && r && <Related r={r} t={t} />}
+				{me.role === "admin" && kind === "message" && r?.scope === "shared" && (
+					<Analyze t={t} id={r.id} />
+				)}
 				{r?.sourceAt && (
 					<p>
 						{String(r.meta.channel || r.meta.sender || "")} ·{" "}
@@ -802,6 +805,40 @@ function Editor({
 					me.role === "admin" &&
 					kind === "note" &&
 					r.scope === "shared" && <Analyze t={t} id={r.id} />}
+				{r?.kind === "request" &&
+					r.meta.booking === "1" &&
+					r.state === "open" && (
+						<button
+							type="button"
+							className="primary"
+							disabled={busy}
+							onClick={async () => {
+								wait(true);
+								try {
+									await request("bookings/" + r.id + "/approve", {});
+									notify(
+										t(
+											"Meeting added to the calendar",
+											"تمت إضافة الموعد إلى التقويم",
+										),
+									);
+									refresh();
+									location.hash = "event";
+								} catch {
+									report(
+										t(
+											"This time now clashes with another meeting. Decline it or contact the person.",
+											"هذا الوقت يتعارض الآن مع موعد آخر. ارفض الطلب أو تواصل مع الشخص.",
+										),
+									);
+								} finally {
+									wait(false);
+								}
+							}}
+						>
+							{t("Approve booking", "قبول الحجز")}
+						</button>
+					)}
 				<EditStatus t={t} dirty={dirty} busy={busy} />
 				{msg && <p role="alert">{msg}</p>}
 				<div className="row">

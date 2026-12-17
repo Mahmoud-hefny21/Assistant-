@@ -50,6 +50,9 @@ type Snapshot = {
 		created: string;
 		item?: Link;
 		synthetic: boolean;
+		by: "me" | "owner" | "admin";
+		name: string;
+		self: boolean;
 	}[];
 };
 export default function Operations({
@@ -138,6 +141,11 @@ export default function Operations({
 		end_sessions: t("Ended owner sessions", "إنهاء جلسات صاحبة الشركة"),
 		analysis_failed: t("Analysis failed", "تعذر التحليل"),
 		import: t("Imported", "استيراد"),
+		login: t("Signed in", "تسجيل دخول"),
+		logout: t("Signed out", "تسجيل خروج"),
+		booking_link: t("Booking QR created", "إنشاء رمز الحجز"),
+		booking_off: t("Booking QR turned off", "إيقاف رمز الحجز"),
+		booking_approved: t("Booking approved", "قبول حجز"),
 	};
 	const sources = [
 		["gmail", "Gmail"],
@@ -400,14 +408,25 @@ export default function Operations({
 			<section>
 				<h2>
 					<History />
-					{t("My last 50 recorded actions", "آخر ٥٠ عملية مسجلة لي")}
+					{t("Activity log", "سجل النشاط")}
 				</h2>
 				{!d.history.length && <p>{t("No actions yet", "لا توجد عمليات")}</p>}
 				{d.history.map((h) => (
-					<div className="service" key={h.id}>
-						{actions[h.action] ?? h.action} · {stamp(h.created)}
-						{h.item && <a href={"#view/" + h.item.id}>{h.item.title}</a>}
-					</div>
+					<p className="activity" key={h.id}>
+						<strong>{h.by === "me" ? t("You", "أنت") : h.name}</strong>
+						<span>
+							{h.action === "end_sessions" && h.self
+								? t("Signed out on all devices", "خروج من كل الأجهزة")
+								: (actions[h.action] ?? t("Other action", "عملية أخرى"))}
+							{h.item && (
+								<>
+									{" "}
+									<a href={"#view/" + h.item.id}>{h.item.title}</a>
+								</>
+							)}
+						</span>
+						<small>{stamp(h.created)}</small>
+					</p>
 				))}
 			</section>
 		</div>

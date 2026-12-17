@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import { notify } from "./Feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -19,14 +20,21 @@ export function Meta({ t }: { t: T }) {
 	const connected = q.data?.account?.status === "authorized";
 	return (
 		<div className="connection-card">
-			<p className="connection-meta">
-				WhatsApp ·{" "}
-				{q.error
-					? t("Unavailable", "غير متاح")
-					: connected
-						? t("Authorized", "مصرح")
-						: t("Not connected", "غير متصل")}
-			</p>
+			<div className="connection-head">
+				<span className="record-icon icon-emerald" aria-hidden="true">
+					<MessageCircle />
+				</span>
+				<div className="connection-title">
+					<strong>WhatsApp</strong>
+					<small>
+						{q.error
+							? t("Unavailable", "غير متاح")
+							: connected
+								? t("Authorized", "مصرح")
+								: t("Not connected", "غير متصل")}
+					</small>
+				</div>
+			</div>
 			{q.data?.enabled && (
 				<button
 					type="button"

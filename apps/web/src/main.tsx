@@ -45,7 +45,7 @@ import type { Entry } from "../../../packages/shared/records";
 import "./style.css";
 import { SignInNotice } from "./SignInNotice";
 import { Feedback, Skeleton } from "./Feedback";
-import { midnight } from "../../../packages/shared/day";
+import { midnight, wholeDays } from "../../../packages/shared/day";
 document.documentElement.classList.toggle(
 	"dark",
 	localStorage.theme === "dark",
@@ -54,6 +54,13 @@ const Settings = lazy(() =>
 	import("./Settings").then((m) => ({ default: m.Settings })),
 );
 const Records = lazy(() => import("./Records"));
+const Booking = lazy(() => import("./Booking"));
+const BookingLink = lazy(() =>
+	import("./BookingLink").then((m) => ({ default: m.BookingLink })),
+);
+const ClaudeLink = lazy(() =>
+	import("./ClaudeLink").then((m) => ({ default: m.ClaudeLink })),
+);
 const Operations = lazy(() => import("./Operations"));
 const cache = new QueryClient({
 	defaultOptions: { queries: { retry: false, staleTime: 15000 } },
@@ -68,13 +75,19 @@ const channel =
 		: new BroadcastChannel("workspace-session");
 channel?.addEventListener("message", () => {
 	cache.clear();
+	sessionStorage.removeItem("chat");
 	location.replace("/");
 });
 window.addEventListener("pageshow", (e) => {
 	if (e.persisted) location.reload();
 });
 function App() {
-	const user = useQuery({ queryKey: ["me"], queryFn: () => request<Me>("me") });
+	const user = useQuery({
+		queryKey: ["me"],
+		queryFn: () => request<Me>("me"),
+		// a waking server can fail the first try; a real sign-out answers "login" and is final
+		retry: (n, e) => e.message !== "login" && n < 2,
+	});
 	const uid = user.data?.id;
 	useEffect(() => {
 		if (!uid) return;
@@ -114,6 +127,11 @@ function App() {
 	const t: T = (a, b) => (ar ? b : a);
 	const [path, route] = useState(location.hash.slice(1) || "home");
 	const [compact, collapse] = useState(false);
+	const [menuOpen, setMenuOpen] = useState(false);
+	useEffect(() => {
+		document.documentElement.classList.toggle("menu-open", menuOpen);
+		return () => document.documentElement.classList.remove("menu-open");
+	}, [menuOpen]);
 	useEffect(() => {
 		document.documentElement.lang = ar ? "ar" : "en";
 		document.documentElement.dir = ar ? "rtl" : "ltr";
@@ -131,11 +149,13 @@ function App() {
 				history.replaceState(null, "", event.oldURL);
 				return;
 			}
+			setMenuOpen(false);
 			route(location.hash.slice(1) || "home");
 			window.scrollTo(0, 0);
 		};
 		window.addEventListener("hashchange", go);
 		const shortcut = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setMenuOpen(false);
 			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
 				e.preventDefault();
 				location.hash = "search";
@@ -162,8 +182,28 @@ function App() {
 		</button>
 	);
 	const me = user.data;
+	// A cold server can take seconds; don't flash the sign-in page at signed-in users meanwhile.
+	if (user.isPending)
+		return (
+			<main className="boot">
+				<section
+					className="boot-card"
+					role="status"
+					aria-label={t("Loading", "جارٍ التحميل")}
+				>
+					<div className="boot-emblem" aria-hidden="true">
+						<Building2 />
+					</div>
+					<h1>{t("Executive Assistant", "المساعد التنفيذي")}</h1>
+					<p>{t("Loading your workspace…", "جارٍ تجهيز مساحة العمل…")}</p>
+					<div className="boot-bar" aria-hidden="true">
+						<span />
+					</div>
+				</section>
+			</main>
+		);
 	if (!me || user.error) {
-		const isUnavailable = !user.isPending && user.error?.message !== "login";
+		const isUnavailable = user.error?.message !== "login";
 		return (
 			<div className="login">
 				<header>
@@ -201,17 +241,15 @@ function App() {
 						<p
 							className={isUnavailable ? "login-status error" : "login-status"}
 						>
-							{user.isPending
-								? t("Checking your session…", "جارٍ التحقق من الجلسة…")
-								: user.error?.message === "login"
-									? t(
-											"Use the Google account authorized by your company to access your executive briefing, schedule, and messages.",
-											"استخدم حساب جوجل المعتمد من شركتك للوصول إلى الموجز التنفيذي، جدولك، ورسائلك.",
-										)
-									: t(
-											"Service unavailable. Please retry in a moment.",
-											"الخدمة غير متاحة حاليًا. حاول مجددًا بعد قليل.",
-										)}
+							{!isUnavailable
+								? t(
+										"Use the Google account authorized by your company to access your executive briefing, schedule, and messages.",
+										"استخدم حساب جوجل المعتمد من شركتك للوصول إلى الموجز التنفيذي، جدولك، ورسائلك.",
+									)
+								: t(
+										"Service unavailable. Please retry in a moment.",
+										"الخدمة غير متاحة حاليًا. حاول مجددًا بعد قليل.",
+									)}
 						</p>
 						<a className="primary google-btn" href="/api/v1/login">
 							<svg
@@ -284,12 +322,30 @@ function App() {
 	const links = (ids: number[]) =>
 		ids.map((i) => {
 			const [key, label, Icon] = nav[i];
+			const isMore = key === "more";
 			return (
 				<a
 					key={key}
-					aria-current={(preview ? "home" : path) === key ? "page" : undefined}
+					aria-current={
+						isMore
+							? menuOpen
+								? "page"
+								: undefined
+							: (preview ? "home" : path) === key
+								? "page"
+								: undefined
+					}
+					aria-expanded={isMore ? menuOpen : undefined}
 					title={label}
 					href={"#" + key}
+					onClick={(e) => {
+						if (isMore) {
+							e.preventDefault();
+							setMenuOpen((o) => !o);
+						} else {
+							setMenuOpen(false);
+						}
+					}}
 				>
 					<Icon />
 					<span>{label}</span>
@@ -403,6 +459,8 @@ function App() {
 									me={me}
 									refresh={refresh}
 								/>
+								{path === "settings" && !ownerSetup && <BookingLink t={t} />}
+								{path === "settings" && admin && <ClaudeLink t={t} />}
 								<section className="row settings-footer">
 									<button
 										type="button"
@@ -417,41 +475,45 @@ function App() {
 										<Moon />
 										{t("Theme", "المظهر")}
 									</button>
-									<button
-										type="button"
-										className="btn-danger"
-										onClick={async () => {
-											await request("logout", {});
-											channel?.postMessage("logout");
-											cache.clear();
-											location.replace("/");
-										}}
-									>
-										<LogOut />
-										{t("Sign out", "خروج")}
-									</button>
-									<button
-										type="button"
-										className="btn-danger"
-										onClick={async () => {
-											if (
-												!confirm(
-													t(
-														"Sign out on every device?",
-														"تسجيل الخروج من كل الأجهزة؟",
-													),
+									<div className="settings-footer-actions">
+										<button
+											type="button"
+											className="btn-danger"
+											onClick={async () => {
+												await request("logout", {});
+												channel?.postMessage("logout");
+												cache.clear();
+												sessionStorage.removeItem("chat");
+												location.replace("/");
+											}}
+										>
+											<LogOut />
+											{t("Sign out", "خروج")}
+										</button>
+										<button
+											type="button"
+											className="btn-danger"
+											onClick={async () => {
+												if (
+													!confirm(
+														t(
+															"Sign out on every device?",
+															"تسجيل الخروج من كل الأجهزة؟",
+														),
+													)
 												)
-											)
-												return;
-											await request("logout", { all: true });
-											channel?.postMessage("logout");
-											cache.clear();
-											location.replace("/");
-										}}
-									>
-										<LogOut />
-										{t("Sign out everywhere", "خروج من كل الأجهزة")}
-									</button>
+													return;
+												await request("logout", { all: true });
+												channel?.postMessage("logout");
+												cache.clear();
+												sessionStorage.removeItem("chat");
+												location.replace("/");
+											}}
+										>
+											<LogOut />
+											{t("Sign out everywhere", "خروج من كل الأجهزة")}
+										</button>
+									</div>
 								</section>
 							</>
 						) : path === "more" ? (
@@ -493,6 +555,52 @@ function App() {
 					</Suspense>
 				</main>
 			</div>
+			{menuOpen && (
+				<>
+					<div
+						className="menu-backdrop"
+						aria-hidden="true"
+						onClick={() => setMenuOpen(false)}
+					/>
+					<section
+						className="more menu-sheet menu-popover"
+						aria-label={t("Menu", "القائمة")}
+					>
+						<div className="menu-sheet-head">
+							<h2>{t("Menu", "القائمة")}</h2>
+							<button
+								type="button"
+								className="menu-sheet-close"
+								aria-label={t("Close", "إغلاق")}
+								onClick={() => setMenuOpen(false)}
+							>
+								<X />
+							</button>
+						</div>
+						<div className="menu-sheet-list">
+							{(admin ? [10, 4, 5, 6, 7, 11, 8] : [4, 5, 6, 7, 11, 8]).map(
+								(i) => {
+									const [key, label, Icon] = nav[i];
+									return (
+										<a
+											key={key}
+											href={"#" + key}
+											className="menu-sheet-item"
+											onClick={() => setMenuOpen(false)}
+										>
+											<span className="menu-sheet-icon">
+												<Icon />
+											</span>
+											<span className="menu-sheet-label">{label}</span>
+											<ChevronRight className="menu-sheet-arrow" />
+										</a>
+									);
+								},
+							)}
+						</div>
+					</section>
+				</>
+			)}
 			<nav inert={preview}>
 				{links(admin ? [0, 1, 2, 3, 9] : [0, 2, 3, 4, 5])}
 			</nav>
@@ -619,7 +727,11 @@ function Dashboard({
 		["project", t("New project", "مشروع جديد"), FolderPlus],
 	] as const;
 	const now = useMinute();
-	const events = d.agenda.filter((r) => r.kind === "event" && r.start);
+	// all-day events are neither the next meeting nor a clash
+	const events = d.agenda.filter(
+		(r) =>
+			r.kind === "event" && r.start && !wholeDays(r.start, r.end || "", zone),
+	);
 	const next = events.find((r) => Date.parse(r.end || r.start || "") > now);
 	const minutes = next?.start
 		? Math.max(0, Math.round((Date.parse(next.start) - now) / 60000))
@@ -892,7 +1004,14 @@ function Dashboard({
 }
 createRoot(document.getElementById("root")!).render(
 	<QueryClientProvider client={cache}>
-		<App />
+		{/* the owner's QR opens this without signing in */}
+		{location.hash.startsWith("#book/") ? (
+			<Suspense fallback={null}>
+				<Booking />
+			</Suspense>
+		) : (
+			<App />
+		)}
 	</QueryClientProvider>,
 );
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

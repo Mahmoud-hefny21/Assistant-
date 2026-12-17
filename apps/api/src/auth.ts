@@ -175,6 +175,14 @@ auth.get("/callback", async (req, res) => {
 		db.session.create({
 			data: { userId, hash: hash(key), expires: new Date(Date.now() + maxAge) },
 		}),
+		db.audit.create({
+			data: {
+				userId,
+				request: res.get("X-Request-ID")!,
+				target: "self",
+				action: "login",
+			},
+		}),
 	]);
 	res
 		.clearCookie("__Host-login", cookie)
@@ -210,19 +218,20 @@ export const guard: RequestHandler = async (req, res, next) => {
 };
 auth.post("/logout", guard, json({ limit: "1kb" }), async (req, res) => {
 	const all = req.body?.all === true;
-	await db.session.deleteMany({
-		where: all
-			? { userId: actor(res).id }
-			: { hash: hash(read(req.headers.cookie)) },
-	});
-	if (all)
-		await db.audit.create({
+	await db.$transaction([
+		db.session.deleteMany({
+			where: all
+				? { userId: actor(res).id }
+				: { hash: hash(read(req.headers.cookie)) },
+		}),
+		db.audit.create({
 			data: {
 				userId: actor(res).id,
 				request: res.get("X-Request-ID")!,
 				target: "self",
-				action: "end_sessions",
+				action: all ? "end_sessions" : "logout",
 			},
-		});
+		}),
+	]);
 	res.clearCookie("__Host-session", cookie).json({ ok: true });
 });

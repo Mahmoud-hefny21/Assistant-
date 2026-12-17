@@ -50,3 +50,10 @@ The [admin guide](ADMIN.md), [operations guide](OPERATIONS.md) and [QA notes](QU
 - Gate 4 local verification passed on 2026-12-15. Archived commit 5c93d82 ran without .env using installed dependencies. Prisma generation, six migrations, lint, typecheck, 16 tests and three Chrome workflows passed. Vite stalled with a Windows dependency junction and succeeded directly in 3.04s. Initial JS 89.83 kB gzip. 32 responsive captures. Local live and ready returned 200, six protected reads returned 401 anonymously with no-store. Neon had both Google identities bound, no Gmail or calendar grants and zero push devices. Push stays off by request. Live sync awaits each account holder. Confidential Gemini input remains blocked. No external send, notification delivery, provider billing checks or live WhatsApp tests were performed.
 - Verified dashboard links, approval edits reaching the owner, private draft navigation, save feedback, trash undo and blocked Gemini diagnostics with local fixtures. Lint, typecheck, 16 automated tests, production build and 4 Chrome scenarios passed on the workspace and isolated staged source. Dashboard checks covered 320 to 1920 px in English and Arabic. Push and external analysis stayed disabled during browser tests.
 - Background sync and Vercel preparation. Migration 007 applied on Neon. Passed 18 local tests and 4 Chrome scenarios, lint, typecheck and production build. Cron authentication and overlap checks passed. Production Vercel and connected Google sync remain unverified.
+
+## Design images (Cloudinary, webp)
+
+Local image files were moved to Cloudinary and deleted from the repository; the docs/screenshots set was deleted everywhere (regenerate with `npm run e2e` if needed).
+
+- Owner UI reference (design anchor, formerly docs/references/OWNER_UI_REFERENCE.webp): https://res.cloudinary.com/dksecydgj/image/upload/v1797520636/assistant/docs/references/OWNER_UI_REFERENCE.webp
+- Al Noor Real Estate SaaS Dashboard: https://res.cloudinary.com/dksecydgj/image/upload/v1797520625/assistant/Al_Noor_Real_Estate_SaaS_Dashboard.webp

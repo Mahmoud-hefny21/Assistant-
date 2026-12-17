@@ -72,19 +72,40 @@
 }
 .skeleton {
 	display: grid;
-	gap: 14px;
-	padding: 14px 0;
+	gap: 12px;
+	padding: 16px 0;
 }
 .skeleton i {
+	display: block;
 	height: 14px;
-	border-radius: 8px;
-	background: var(--line);
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		var(--line) 25%,
+		rgb(148 163 184 / 0.28) 50%,
+		var(--line) 75%
+	);
+	background-size: 200% 100%;
 }
 .skeleton i:first-child {
-	width: 46%;
+	width: 44%;
+	height: 18px;
 }
 .skeleton i:last-child {
-	width: 70%;
+	width: 68%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.skeleton i {
+		animation: skeleton-shimmer 1.4s ease-in-out infinite;
+	}
+	@keyframes skeleton-shimmer {
+		0% {
+			background-position: 200% 0;
+		}
+		100% {
+			background-position: -200% 0;
+		}
+	}
 }
 .dark .quick a {
 	background: #1d3652;

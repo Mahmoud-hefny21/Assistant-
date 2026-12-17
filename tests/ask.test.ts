@@ -91,6 +91,10 @@ test("assistant answers locally from records the caller may see and never writes
 		const tomorrow = await ask("What do I have tomorrow?");
 		expect(tomorrow.intent).toBe("tomorrow");
 		expect(titles(tomorrow)).toContain("Tomorrow board meeting " + tag);
+		const week = await ask("لخصلي الأسبوع اللي فات");
+		expect(week.intent).toBe("week");
+		expect((await ask("عندي إيه النهارده؟")).intent).toBe("today");
+		expect((await ask("مين مستني مني رد؟")).intent).toBe("waiting");
 		const search = await ask("secret " + tag);
 		expect(search.intent).toBe("search");
 		expect(search.items).toHaveLength(0);

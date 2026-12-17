@@ -447,13 +447,13 @@ records.post("/ask", async (req, res) => {
 			orderBy: [{ start: "asc" }, { id: "asc" }],
 			take,
 		});
-	if (/remind|فكرني|ذكرني/.test(text))
+	if (/remind|remember|فكرني|ذكرني|نبهني|متنسانيش/.test(text))
 		return void res.json({
 			intent: "remind",
 			title: q.slice(0, 180),
 			items: [],
 		});
-	if (/tomorrow|بكر[هة]|غدا/.test(text)) {
+	if (/tomorrow|بكر[هةا]|غدا/.test(text)) {
 		const items = await find(
 			{
 				kind: { in: ["event", "task"] },
@@ -463,28 +463,7 @@ records.post("/ask", async (req, res) => {
 		);
 		return void res.json({ intent: "tomorrow", items });
 	}
-	if (/overdue|\blate\b|متاخر|اتاخر|فات/.test(text)) {
-		const items = await find({
-			kind: { in: ["task", "request"] },
-			start: { lt: now },
-		});
-		return void res.json({ intent: "overdue", items });
-	}
-	if (/waiting|reply|respond|مستني|منتظر|ينتظر|(^|\s)رد(\s|$)/.test(text)) {
-		const [drafts, requests] = await Promise.all([
-			find({
-				kind: "draft",
-				state: "open",
-				parent: { ...visible(u), kind: "message" },
-			}),
-			find({ kind: "request", state: "open", assignee: u.id }),
-		]);
-		return void res.json({
-			intent: "waiting",
-			items: [...drafts, ...requests],
-		});
-	}
-	if (/last week|past week|اسبوع/.test(text)) {
+	if (/week|اسبوع|السبوع/.test(text)) {
 		const win = { gte: new Date(+now - 7 * day), lt: now };
 		const [completed, meetings, messages, briefings] = await Promise.all([
 			db.item.count({
@@ -523,6 +502,38 @@ records.post("/ask", async (req, res) => {
 			stats: { completed, meetings, messages },
 			items: briefings,
 		});
+	}
+	if (/overdue|\blate\b|متاخر|اتاخر|فات/.test(text)) {
+		const items = await find({
+			kind: { in: ["task", "request"] },
+			start: { lt: now },
+		});
+		return void res.json({ intent: "overdue", items });
+	}
+	if (
+		/waiting|reply|respond|unanswered|مستني|منتظر|ينتظر|مردتش|ماردتش|(^|\s)رد(\s|$)/.test(
+			text,
+		)
+	) {
+		const [drafts, requests] = await Promise.all([
+			find({
+				kind: "draft",
+				state: "open",
+				parent: { ...visible(u), kind: "message" },
+			}),
+			find({ kind: "request", state: "open", assignee: u.id }),
+		]);
+		return void res.json({
+			intent: "waiting",
+			items: [...drafts, ...requests],
+		});
+	}
+	if (/today|النهارد[هة]|انهارد[هة]|اليوم/.test(text)) {
+		const items = await find(
+			{ kind: { in: ["event", "task"] }, start: between(start, start + day) },
+			20,
+		);
+		return void res.json({ intent: "today", items });
 	}
 	const terms = [
 		...new Set(text.split(/\s+/).filter((w) => w.length > 1)),

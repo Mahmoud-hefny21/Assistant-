@@ -1,9 +1,10 @@
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { hash } from "../apps/api/src/auth.ts";
 import { app } from "../apps/api/src/app.ts";
 import { db } from "../apps/api/src/db.ts";
+import { autoAnalyze } from "../apps/api/src/ai.ts";
 import { initial } from "../packages/shared/settings.ts";
 test("setup persists, rejects stale changes, role violations and CSRF", async () => {
 	const server = app.listen(0, "127.0.0.1");
@@ -154,5 +155,125 @@ test("setup persists, rejects stale changes, role violations and CSRF", async ()
 		).toBe(403);
 	} finally {
 		server.close();
+	}
+});
+test("background analysis reads only shared sources, once, and leaves suggestions for approval", async () => {
+	const tag = randomUUID();
+	vi.stubEnv("GEMINI_API_KEY", "fixture");
+	vi.stubEnv("GEMINI_FREE_PROJECT_VERIFIED", "yes");
+	vi.stubEnv("GEMINI_PRIVACY_APPROVED", "yes");
+	const sent: string[] = [];
+	// stands in for Gemini: proposes one task quoting the source, only for this test's sources
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (_url: string, init: RequestInit) => {
+			const prompt = JSON.parse(String(init.body)).contents[0].parts[0].text;
+			const source = JSON.parse(prompt) as { id: string; body: string };
+			sent.push(source.body);
+			const mine = source.body.includes(tag);
+			const text = JSON.stringify({
+				sourceIds: [source.id],
+				category: "work",
+				priority: 1,
+				summary: "Call",
+				proposals: mine
+					? [
+							{
+								type: "task",
+								title: "Call the bank",
+								fields: { body: source.body, start: null, end: null },
+								evidence: source.body,
+								uncertainties: [],
+								confidence: "medium",
+							},
+						]
+					: [],
+				relatedEntities: [],
+				changeType: "request",
+				requiresClarification: false,
+			});
+			return Response.json({
+				candidates: [{ content: { parts: [{ text }] } }],
+				usageMetadata: { promptTokenCount: 10, totalTokenCount: 20 },
+			});
+		}),
+	);
+	// the setup test above created the row; change it only for this test
+	const before = await db.setup.findUniqueOrThrow({ where: { id: 1 } });
+	await db.setup.update({
+		where: { id: 1 },
+		data: {
+			data: {
+				...(before.data as object),
+				daily: 500,
+				paused: false,
+				model: "gemini-test",
+			},
+		},
+	});
+	const admin = await db.user.upsert({
+		where: { role: "admin" },
+		update: {},
+		create: { name: "Test", role: "admin", email: "admin@example.test" },
+	});
+	const owner = await db.user.upsert({
+		where: { role: "owner" },
+		update: {},
+		create: { name: "Owner", role: "owner", email: "owner@example.test" },
+	});
+	const ids: string[] = [];
+	for (const scope of ["private", "confidential"] as const)
+		ids.push(
+			(
+				await db.item.create({
+					data: {
+						author: owner.id,
+						kind: "message",
+						scope,
+						title: "owner " + scope,
+						body: `Call the bank on Monday owner ${scope} ${tag}`,
+						search: tag,
+					},
+				})
+			).id,
+		);
+	for (const scope of ["shared", "internal", "confidential"] as const)
+		ids.push(
+			(
+				await db.item.create({
+					data: {
+						author: admin.id,
+						kind: "note",
+						scope,
+						title: scope,
+						body: `Call the bank on Monday ${scope} ${tag}`,
+						search: tag,
+					},
+				})
+			).id,
+		);
+	try {
+		await autoAnalyze(Date.now() + 20000);
+		const mine = sent.filter((b) => b.includes(tag));
+		expect(mine).toEqual([`Call the bank on Monday shared ${tag}`]);
+		const proposals = await db.item.findMany({
+			where: { parentId: { in: ids }, kind: "proposal" },
+		});
+		expect(proposals.map((p) => [p.parentId, p.state, p.scope])).toEqual([
+			[ids[2], "pending", "review"],
+		]);
+		// the next run does not analyze the same version again
+		await autoAnalyze(Date.now() + 20000);
+		expect(sent.filter((b) => b.includes(tag))).toHaveLength(1);
+	} finally {
+		await db.alert.deleteMany({ where: { item: { parentId: { in: ids } } } });
+		await db.item.deleteMany({ where: { parentId: { in: ids } } });
+		await db.item.deleteMany({ where: { id: { in: ids } } });
+		await db.setup.update({
+			where: { id: 1 },
+			data: { data: before.data as object },
+		});
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
 	}
 });

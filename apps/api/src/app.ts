@@ -5,6 +5,8 @@ import { auth, Failure } from "./auth.ts";
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 export const app = express();
+// Vercel sits one proxy in front; without this every visitor shares one rate-limit bucket.
+if (process.env.VERCEL) app.set("trust proxy", 1);
 app.use(
 	helmet({
 		contentSecurityPolicy: {
@@ -49,6 +51,12 @@ app.get("/api/v1/cron", async (req, res) => {
 import { inbound } from "./meta.ts";
 app.use("/api/v1", inbound);
 app.use("/api/v1", auth);
+// the public booking page must stay ahead of routers that require sign-in
+import { booking } from "./booking.ts";
+app.use("/api/v1", booking);
+// the Claude connector signs in with its secret link, not a session
+import { mcp } from "./mcp.ts";
+app.use("/api/v1", mcp);
 import { workspace } from "./workspace.ts";
 app.use("/api/v1", workspace);
 const errors: ErrorRequestHandler = (err, _req, res, _next) => {

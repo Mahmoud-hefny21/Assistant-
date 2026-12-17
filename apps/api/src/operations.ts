@@ -57,11 +57,18 @@ operations.get("/operations", async (_req, res) => {
 			take: 50,
 			orderBy: { updated: "desc" },
 		}),
+		// shortcut: reads 150 and keeps the visible 50, page by cursor if hidden rows crowd them out.
 		db.audit.findMany({
-			where: { userId: u.id },
-			select: { id: true, action: true, created: true, target: true },
+			select: {
+				id: true,
+				action: true,
+				created: true,
+				target: true,
+				userId: true,
+				user: { select: { name: true, role: true } },
+			},
 			orderBy: [{ created: "desc" }, { id: "desc" }],
-			take: 50,
+			take: 150,
 		}),
 		db.delivery.findMany({
 			where: {
@@ -107,13 +114,34 @@ operations.get("/operations", async (_req, res) => {
 			mine: userId === u.id,
 			id: userId === u.id ? id : undefined,
 		})),
-		history: history.map(({ target, ...event }) => ({
-			...event,
-			item: titles.has(target)
-				? { id: target, title: titles.get(target) }
-				: undefined,
-			synthetic: event.action === "analysis_failed" && target === "fixture",
-		})),
+		history: history
+			// Others' entries only when their record is visible here, so private work never shows, not even as a count.
+			.filter(
+				(h) =>
+					h.userId === u.id ||
+					titles.has(h.target) ||
+					([
+						"login",
+						"logout",
+						"end_sessions",
+						"profile",
+						"setup",
+						"booking_link",
+						"booking_off",
+					].includes(h.action) &&
+						!z.uuid().safeParse(h.target).success),
+			)
+			.slice(0, 50)
+			.map(({ target, userId, user, ...event }) => ({
+				...event,
+				by: userId === u.id ? "me" : user.role,
+				name: user.name,
+				self: target === "self",
+				item: titles.has(target)
+					? { id: target, title: titles.get(target) }
+					: undefined,
+				synthetic: event.action === "analysis_failed" && target === "fixture",
+			})),
 		ai: {
 			limit: settings.daily,
 			model: settings.model,

@@ -6,6 +6,8 @@ import { actor, ensure, Failure, hash } from "./auth.ts";
 import { db } from "./db.ts";
 import { seal, unseal } from "./vault.ts";
 import { normalize } from "../../../packages/shared/records.ts";
+import { midnight } from "../../../packages/shared/day.ts";
+import { initial, setup } from "../../../packages/shared/settings.ts";
 import type { Account, User, Prisma } from "./generated/client.ts";
 export const google = Router();
 const scopes = {
@@ -147,8 +149,16 @@ export async function ingestEvent(a: Account, u: User, e: GEvent) {
 	const old = await db.item.findUnique({ where });
 	if (old?.meta && (old.meta as { stamp: string }).stamp === e.updated) return;
 	if (e.status === "cancelled" && !old) return;
-	const start = e.start?.dateTime || old?.start,
+	// Google sends all-day events as dates; store them as whole days in the company time zone.
+	const allDay = !!e.start?.date && !e.start.dateTime && !!e.end?.date;
+	let start = e.start?.dateTime || old?.start,
 		end = e.end?.dateTime || old?.end;
+	if (allDay) {
+		const row = await db.setup.findUnique({ where: { id: 1 } });
+		const zone = (row ? setup.parse(row.data) : initial).timezone;
+		start = midnight(e.start!.date!, zone);
+		end = midnight(e.end!.date!, zone);
+	}
 	const title = e.summary || old?.title || "(Untitled)";
 	const body = e.description || old?.body || "";
 	const data: Prisma.ItemUncheckedCreateInput = {
@@ -162,7 +172,11 @@ export async function ingestEvent(a: Account, u: User, e: GEvent) {
 		title,
 		body,
 		search: normalize(title + " " + body),
-		meta: { stamp: e.updated, syncedVersion: (old?.version || 0) + 1 },
+		meta: {
+			stamp: e.updated,
+			syncedVersion: (old?.version || 0) + 1,
+			...(allDay && { allDay: "1" }),
+		},
 		sourceAt: e.updated,
 		state: e.status === "cancelled" ? "cancelled" : "open",
 	};

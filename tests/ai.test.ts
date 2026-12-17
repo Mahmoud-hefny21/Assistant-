@@ -49,6 +49,32 @@ test("evidence and privacy gates, no executable tool output, approval race", asy
 	expect(() =>
 		validate({ ...raw, proposals: [{ ...p, evidence: "invented" }] }, source),
 	).toThrow();
+	// Local times become UTC on the server (Cairo: +2 in winter, +3 in summer); untimed events are dropped, not fatal.
+	const ev = (start: string | null, end: string | null) =>
+		validate(
+			{
+				...raw,
+				requiresClarification: false,
+				proposals: [
+					{ ...p, type: "event", fields: { ...p.fields, start, end } },
+				],
+			},
+			{ ...source, zone: "Africa/Cairo" },
+		);
+	expect(
+		ev("2026-12-17T11:30", "2026-12-17T12:30").proposals[0].fields,
+	).toMatchObject({
+		start: "2026-12-17T09:30:00.000Z",
+		end: "2026-12-17T10:30:00.000Z",
+	});
+	expect(
+		ev("2026-07-01T11:30:00", "2026-07-01T12:30:00").proposals[0].fields.start,
+	).toBe("2026-07-01T08:30:00.000Z");
+	expect(ev(null, null)).toMatchObject({
+		proposals: [],
+		requiresClarification: true,
+	});
+	expect(() => ev("2026-12-17T11:30Z", "2026-12-17T12:30Z")).toThrow();
 	const row = await db.item.create({
 		data: {
 			author: u.id,
@@ -61,6 +87,8 @@ test("evidence and privacy gates, no executable tool output, approval race", asy
 			search: "call",
 			meta: {
 				...p,
+				// stored proposals hold UTC times (as validate() returns them)
+				fields: { ...p.fields, start: "2026-12-17T09:30:00.000Z", end: null },
 				sourceVersion: 1,
 				clarify: true,
 				summary: "Call",

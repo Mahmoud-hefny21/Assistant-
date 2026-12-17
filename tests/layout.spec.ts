@@ -3,6 +3,8 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { db } from "../apps/api/src/db.ts";
 import { hash } from "../apps/api/src/auth.ts";
+import { midnight } from "../packages/shared/day.ts";
+import { initial, setup } from "../packages/shared/settings.ts";
 test.beforeEach(async ({ page }) => {
 	page.setDefaultTimeout(9000);
 });
@@ -179,6 +181,10 @@ for (const role of ["admin", "owner"] as const)
 		await page.locator('nav a[href="#event"]').click();
 		await page.getByRole("button", { name: "Month", exact: true }).click();
 		await expect(page.locator("input[type=date]")).toBeVisible();
+		await page.screenshot({
+			path: `test-results/calendar-${role}.png`,
+			fullPage: true,
+		});
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(320);
@@ -213,7 +219,9 @@ for (const role of ["admin", "owner"] as const)
 			).toBeVisible();
 			await page.locator('nav a[href="#more"]').click();
 			await page.locator('.more a[href="#operations"]').click();
-			await expect(page.locator(".operations")).toBeVisible();
+			await expect(page.locator(".activity").first()).toContainText("You");
+			await page.locator(".activity").first().scrollIntoViewIfNeeded();
+			await page.screenshot({ path: "test-results/activity-admin.png" });
 			await page.locator('nav a[href="#more"]').click();
 			await page.locator('.more a[href="#assistant"]').click();
 			await expect(page.getByRole("searchbox")).toBeVisible();
@@ -415,4 +423,165 @@ test("review an internal briefing and show authorized decisions and replies", as
 	// the owner can chat locally but never start AI analysis
 	await expect(page.locator(".provider-panel")).toHaveCount(0);
 	await expect(page.locator(".chat")).toBeVisible();
+});
+test("week view shows seven days with an all-day event beside a meeting", async ({
+	page,
+	context,
+	baseURL,
+}) => {
+	const user = await db.user.upsert({
+		where: { role: "admin" },
+		create: { name: "admin", role: "admin", email: "admin@example.test" },
+		update: {},
+	});
+	const row = await db.setup.findUnique({ where: { id: 1 } });
+	const zone = (row ? setup.parse(row.data) : initial).timezone;
+	// a week far ahead so it collides with nothing else in the fixtures
+	const day = "2034-05-02";
+	const ids: string[] = [];
+	for (const [title, start, end, meta] of [
+		[
+			"Fixture holiday",
+			midnight(day, zone),
+			midnight("2034-05-03", zone),
+			{ allDay: "1" },
+		],
+		[
+			"Fixture board meeting",
+			new Date(Date.parse(midnight(day, zone)) + 10 * 3600000).toISOString(),
+			new Date(Date.parse(midnight(day, zone)) + 11 * 3600000).toISOString(),
+			{},
+		],
+	] as const)
+		ids.push(
+			(
+				await db.item.create({
+					data: {
+						author: user.id,
+						kind: "event",
+						scope: "shared",
+						title,
+						body: "",
+						search: title.toLowerCase(),
+						start,
+						end,
+						meta,
+					},
+				})
+			).id,
+		);
+	const key = randomUUID();
+	await db.session.create({
+		data: {
+			userId: user.id,
+			hash: hash(key),
+			expires: new Date(Date.now() + 180000),
+		},
+	});
+	await context.addCookies([
+		{
+			name: "__Host-session",
+			value: key,
+			url: baseURL!.replace("http:", "https:"),
+			httpOnly: true,
+			secure: true,
+			sameSite: "Lax",
+		},
+	]);
+	try {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto("/#event");
+		await page.getByRole("button", { name: "Week", exact: true }).click();
+		await page.locator("input[type=date]").fill(day);
+		await expect(page.locator(".week-grid .agenda-col")).toHaveCount(7);
+		await expect(page.locator(".week-grid")).toContainText("Fixture holiday");
+		await expect(page.locator(".week-grid")).toContainText("All day");
+		await expect(page.locator(".week-grid")).toContainText(
+			"Fixture board meeting",
+		);
+		await page.screenshot({
+			path: "test-results/calendar-week.png",
+			fullPage: true,
+		});
+		await page.setViewportSize({ width: 320, height: 750 });
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320);
+	} finally {
+		await db.item.deleteMany({ where: { id: { in: ids } } });
+	}
+});
+test("a visitor books through the owner's QR link and the admin sees the QR", async ({
+	page,
+	context,
+	baseURL,
+}) => {
+	const owner = await db.user.upsert({
+		where: { role: "owner" },
+		create: { name: "owner", role: "owner", email: "owner@example.test" },
+		update: {},
+	});
+	const token = randomUUID().replaceAll("-", "");
+	await db.user.update({ where: { id: owner.id }, data: { booking: token } });
+	try {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto("/#book/" + token);
+		await expect(
+			page.getByRole("heading", { name: /Book with/ }),
+		).toBeVisible();
+		await page.locator(".book-day").nth(1).locator("button").first().click();
+		await page.getByLabel("Your name").fill("Fixture Visitor");
+		await page.getByLabel("Phone").fill("+971 50 123 4567");
+		await page.getByLabel("Reason (optional)").fill("Partnership");
+		await page.screenshot({
+			path: "test-results/booking-visitor.png",
+			fullPage: true,
+		});
+		await page.getByRole("button", { name: /^Request / }).click();
+		await expect(
+			page.getByRole("heading", { name: "Request sent" }),
+		).toBeVisible();
+		await page.setViewportSize({ width: 320, height: 750 });
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320);
+		const admin = await db.user.findUniqueOrThrow({ where: { role: "admin" } });
+		const key = randomUUID();
+		await db.session.create({
+			data: {
+				userId: admin.id,
+				hash: hash(key),
+				expires: new Date(Date.now() + 180000),
+			},
+		});
+		await context.addCookies([
+			{
+				name: "__Host-session",
+				value: key,
+				url: baseURL!.replace("http:", "https:"),
+				httpOnly: true,
+				secure: true,
+				sameSite: "Lax",
+			},
+		]);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto("/#settings");
+		await page.reload();
+		await expect(page.locator(".booking-qr")).toBeVisible();
+		await expect(page.getByLabel("Booking link")).toHaveValue(/#book\//);
+		await page.locator(".booking-link").scrollIntoViewIfNeeded();
+		await page.screenshot({ path: "test-results/booking-qr.png" });
+	} finally {
+		await db.user.update({ where: { id: owner.id }, data: { booking: null } });
+		const requests = await db.item.findMany({
+			where: { kind: "request", title: "Booking · Fixture Visitor" },
+			select: { id: true },
+		});
+		await db.alert.deleteMany({
+			where: { itemId: { in: requests.map((r) => r.id) } },
+		});
+		await db.item.deleteMany({
+			where: { id: { in: requests.map((r) => r.id) } },
+		});
+	}
 });

@@ -43,21 +43,33 @@ export async function remind(now = new Date()) {
 import { drain } from "./push.ts";
 import { accountAction } from "./google.ts";
 import { lease } from "./runner.ts";
+import { autoAnalyze } from "./ai.ts";
 
-export async function tick() {
+// Vercel runs this every 15 minutes, so one run must catch every account up, not one page of one.
+export async function tick(budget = 150000, run = accountAction) {
+	const stop = Date.now() + budget;
+	const failed = new Set<string>(),
+		ran = new Set<string>();
 	await lease("background", async () => {
 		await remind();
 		await drain();
-		const due = await db.$queryRaw<
-			{ id: string }[]
-		>`SELECT a.id FROM "Account" a LEFT JOIN "Runner" r ON r.key='account:'||a.id::text WHERE a.automatic AND a.secret<>'' AND a.provider IN ('gmail','calendar') AND (r."until" IS NULL OR r."until"<=now()) AND (r.finished IS NULL OR r.finished<=now()- CASE WHEN a.status='error' THEN interval '30 minutes' WHEN a.status='more' THEN interval '30 seconds' ELSE interval '5 minutes' END) ORDER BY r.finished NULLS FIRST,a.id LIMIT 1`;
-		if (!due.length) return;
-		const account = await db.account.findUnique({
-			where: { id: due[0].id },
-			include: { user: true },
-		});
-		if (account?.automatic)
-			await accountAction(account.id, account.user, "automatic");
+		while (Date.now() < stop) {
+			const due = await db.$queryRaw<
+				{ id: string }[]
+			>`SELECT a.id FROM "Account" a LEFT JOIN "Runner" r ON r.key='account:'||a.id::text WHERE a.automatic AND a.secret<>'' AND NOT (a.id = ANY(${[...failed]}::uuid[])) AND (a.status='more' OR NOT (a.id = ANY(${[...ran]}::uuid[]))) AND a.provider IN ('gmail','calendar') AND (r."until" IS NULL OR r."until"<=now()) AND (r.finished IS NULL OR r.finished<=now()- CASE WHEN a.status='error' THEN interval '30 minutes' WHEN a.status='more' THEN interval '0 seconds' ELSE interval '5 minutes' END) ORDER BY r.finished NULLS FIRST,a.id LIMIT 1`;
+			if (!due.length) break;
+			const account = await db.account.findUnique({
+				where: { id: due[0].id },
+				include: { user: true },
+			});
+			if (!account?.automatic) break;
+			// Within one run only unfinished pages repeat, and a failure never repeats; don't rely on clocks for that.
+			ran.add(account.id);
+			await run(account.id, account.user, "automatic").catch(() =>
+				failed.add(account.id),
+			);
+		}
+		await autoAnalyze(stop);
 	});
 }
 export async function startJobs() {

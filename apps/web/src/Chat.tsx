@@ -10,7 +10,14 @@ type Hit = {
 	kind: string;
 };
 type Answer = {
-	intent: "tomorrow" | "overdue" | "waiting" | "week" | "remind" | "search";
+	intent:
+		| "today"
+		| "tomorrow"
+		| "overdue"
+		| "waiting"
+		| "week"
+		| "remind"
+		| "search";
 	items: Hit[];
 	title?: string;
 	stats?: { completed: number; meetings: number; messages: number };
@@ -21,6 +28,9 @@ function say(a: Answer, t: T) {
 	const n = a.items.length;
 	const s = a.stats;
 	return {
+		today: n
+			? t(`Today you have ${n} item(s):`, `النهارده عندك ${n} عنصر:`)
+			: t("Nothing is scheduled for today.", "لا شيء مجدول اليوم."),
 		tomorrow: n
 			? t(`Tomorrow you have ${n} item(s):`, `غدًا لديك ${n} عنصر:`)
 			: t("Nothing is scheduled for tomorrow.", "لا شيء مجدول غدًا."),
@@ -49,8 +59,24 @@ function say(a: Answer, t: T) {
 	}[a.intent];
 }
 
-export default function Chat({ t, zone }: { t: T; zone: string }) {
-	const [turns, setTurns] = useState<Turn[]>([]);
+export default function Chat({
+	t,
+	zone,
+	uid,
+}: {
+	t: T;
+	zone: string;
+	uid: string;
+}) {
+	// Kept for this tab only and tied to the user; sign-out removes it.
+	const [turns, setTurns] = useState<Turn[]>(() => {
+		try {
+			const saved = JSON.parse(sessionStorage.getItem("chat") || "{}");
+			return saved.uid === uid ? saved.turns : [];
+		} catch {
+			return [];
+		}
+	});
 	const [q, setQ] = useState("");
 	const [busy, wait] = useState(false);
 	const end = useRef<HTMLDivElement>(null);
@@ -92,8 +118,13 @@ export default function Chat({ t, zone }: { t: T; zone: string }) {
 	}, []);
 	useEffect(() => {
 		if (turns.length) end.current?.scrollIntoView?.({ block: "nearest" });
-	}, [turns]);
+		sessionStorage.setItem(
+			"chat",
+			JSON.stringify({ uid, turns: turns.filter((x) => x.a).slice(-20) }),
+		);
+	}, [turns, uid]);
 	const prompts = [
+		t("What do I have today?", "عندي إيه النهارده؟"),
 		t("What do I have tomorrow?", "عندي إيه بكرة؟"),
 		t("Who is waiting for my reply?", "مين مستني مني رد؟"),
 		t("What is overdue?", "إيه الحاجات اللي اتأخرت؟"),

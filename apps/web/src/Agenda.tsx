@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import { CalendarDays, ChevronRight, Clock, Globe, Plus } from "lucide-react";
-import { midnight } from "../../../packages/shared/day";
+import { midnight, wholeDays } from "../../../packages/shared/day";
 import { Skeleton } from "./Feedback";
 export function Agenda({ t, zone }: { t: T; zone: string }) {
 	const day = (s: Date) =>
@@ -42,6 +42,13 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 			hour: "numeric",
 			minute: "2-digit",
 		});
+	const clock = (s: string) =>
+		new Date(s).toLocaleTimeString(t("en", "ar"), {
+			timeZone: zone,
+			hour: "numeric",
+			minute: "2-digit",
+		});
+	const today = day(new Date());
 	function move(n: number) {
 		const d = new Date(start);
 		if (mode === "month") d.setUTCMonth(d.getUTCMonth() + n);
@@ -55,6 +62,25 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 		...(result.data?.events || []),
 		...(result.data?.busy || []),
 	].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+	const when = (from: string, to: string) =>
+		wholeDays(from, to, zone)
+			? t("All day", "طوال اليوم")
+			: clock(from) +
+				" – " +
+				(day(new Date(from)) === day(new Date(to)) ? clock(to) : local(to));
+	// shortcut: an event lists under its start day only, spread multi-day events if that matters
+	const byDay = new Map<string, typeof rows>();
+	for (const r of rows) {
+		const key = day(new Date(r.start!));
+		byDay.set(key, [...(byDay.get(key) || []), r]);
+	}
+	// the week view shows all seven days, empty ones too
+	const days =
+		mode === "week"
+			? Array.from({ length: 7 }, (_, i) =>
+					new Date(+start + i * 86400000).toISOString().slice(0, 10),
+				)
+			: [...byDay.keys()];
 	const modeLabels: Record<string, string> = {
 		agenda: t("Agenda", "الأجندة"),
 		day: t("Day", "يوم"),
@@ -163,36 +189,56 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 					<p role="alert">{t("Unavailable", "غير متاح")}</p>
 				) : result.isPending ? (
 					<Skeleton t={t} />
-				) : rows.length ? (
-					<div className="record-list">
-						{rows.map((r) =>
-							"id" in r ? (
-								<a key={r.id} className="record-row" href={"#view/" + r.id}>
-									<span className="record-icon icon-blue" aria-hidden="true">
-										<CalendarDays />
-									</span>
-									<span className="record-body">
-										<strong className="record-title">{r.title}</strong>
-										<small className="record-meta">
+				) : rows.length || mode === "week" ? (
+					<div className={mode === "week" ? "week-grid" : "record-list"}>
+						{days.map((key) => (
+							<div className="agenda-col" key={key}>
+								<h3
+									className="agenda-day"
+									aria-current={key === today ? "date" : undefined}
+								>
+									{new Date(midnight(key, zone)).toLocaleDateString(
+										t("en", "ar"),
+										{
+											timeZone: zone,
+											weekday: mode === "week" ? "short" : "long",
+											month: "short",
+											day: "numeric",
+										},
+									)}
+									{key === today && " · " + t("Today", "اليوم")}
+								</h3>
+								{(byDay.get(key) || []).map((r) =>
+									"id" in r ? (
+										<a key={r.id} className="record-row" href={"#view/" + r.id}>
+											<span
+												className="record-icon icon-blue"
+												aria-hidden="true"
+											>
+												<CalendarDays />
+											</span>
+											<span className="record-body">
+												<strong className="record-title">{r.title}</strong>
+												<small className="record-meta">
+													<span>{when(r.start!, r.end!)}</span>
+													<span className="meta-pill">
+														{stateLabel(r.state, t)}
+													</span>
+												</small>
+											</span>
+											<ChevronRight className="record-arrow" />
+										</a>
+									) : (
+										<div key={r.start + r.end} className="agenda-busy">
+											<Clock />
 											<span>
-												{local(r.start!)} – {local(r.end!)}
+												{when(r.start, r.end)} · {t("Busy", "مشغول")}
 											</span>
-											<span className="meta-pill">
-												{stateLabel(r.state, t)}
-											</span>
-										</small>
-									</span>
-									<ChevronRight className="record-arrow" />
-								</a>
-							) : (
-								<div key={r.start} className="agenda-busy">
-									<Clock />
-									<span>
-										{local(r.start)} – {local(r.end)} · {t("Busy", "مشغول")}
-									</span>
-								</div>
-							),
-						)}
+										</div>
+									),
+								)}
+							</div>
+						))}
 					</div>
 				) : (
 					<p className="empty-state">{t("No meetings", "لا اجتماعات")}</p>

@@ -28,6 +28,7 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 	const selected = usage.data?.find((p) => p.key === provider);
 	const paid = provider !== "gemini";
 	const [status, set] = useState("");
+	const [found, setFound] = useState(0);
 	const [busy, wait] = useState(false);
 	return (
 		<div className="provider-panel">
@@ -94,6 +95,7 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 					)
 						return;
 					wait(true);
+					setFound(0);
 					set(t("Analyzing…", "جارٍ التحليل…"));
 					try {
 						const r = await request<{ tokens: number; count: number }>(
@@ -101,13 +103,17 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 							{ id, provider, confirmed: paid },
 						);
 						notify(t("Analysis complete", "اكتمل التحليل"));
+						setFound(r.count);
 						set(
-							t("Proposals", "مقترحات") +
-								" " +
-								r.count +
-								" · " +
-								r.tokens +
-								t(" tokens", " رمز"),
+							r.count
+								? t(
+										`Found ${r.count} suggestion(s). Nothing is created until you approve.`,
+										`وجدنا ${r.count} اقتراحًا. لن يُنشأ أي شيء قبل موافقتك.`,
+									)
+								: t(
+										"No tasks, dates or decisions found.",
+										"لا توجد مهام أو مواعيد أو قرارات في هذا النص.",
+									),
 						);
 					} catch (e) {
 						notify(
@@ -137,7 +143,10 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 				}}
 			>
 				{id
-					? t("Analyze saved source", "تحليل المصدر المحفوظ")
+					? t(
+							"Find tasks, dates and decisions with AI",
+							"استخرج المهام والمواعيد والقرارات بالذكاء الاصطناعي",
+						)
 					: paid
 						? t("Test with synthetic data", "اختبار ببيانات تجريبية")
 						: t(
@@ -146,6 +155,11 @@ export function Analyze({ t, id }: { t: T; id?: string }) {
 							)}
 			</button>
 			<p role="status">{status}</p>
+			{found > 0 && (
+				<a className="btn-secondary" href="#proposal">
+					{t("Review suggestions", "راجع الاقتراحات")}
+				</a>
+			)}
 		</div>
 	);
 }

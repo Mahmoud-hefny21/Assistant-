@@ -1,5 +1,9 @@
 export function midnight(day: string, zone: string) {
-	const target = Date.parse(day + "T00:00:00Z");
+	return zoned(day + "T00:00", zone);
+}
+// Local wall-clock "YYYY-MM-DDTHH:mm[:ss]" in `zone` → UTC ISO string.
+export function zoned(local: string, zone: string) {
+	const target = Date.parse(local.slice(0, 16) + "Z"); // whole minutes: the clock below has no seconds
 	const clock = new Intl.DateTimeFormat("en-GB", {
 		timeZone: zone,
 		year: "numeric",
@@ -27,4 +31,14 @@ export function midnight(day: string, zone: string) {
 		instant += delta;
 	}
 	return new Date(instant).toISOString();
+}
+// All-day events are stored as whole local days, midnight to midnight.
+export function wholeDays(start: string, end: string, zone: string) {
+	const local = (s: string) =>
+		midnight(
+			new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(new Date(s)),
+			zone,
+		) === new Date(s).toISOString();
+	if (!(Date.parse(end) > Date.parse(start))) return false;
+	return local(start) && local(end);
 }
