@@ -144,11 +144,11 @@
 	display: block;
 }
 .decision-list h2 {
-	margin-bottom: 4px;
+	margin-block-end: 4px;
 }
 .decision-list h2:not(:first-child) {
-	border-top: 1px solid var(--line);
-	padding-top: 12px;
+	border-block-start: 1px solid var(--line);
+	padding-block-start: 12px;
 }
 .operations {
 	display: grid;

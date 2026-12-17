@@ -46,7 +46,7 @@ body {
 }
 header {
 	background: rgb(16 40 59 / 0.95);
-	border-bottom: 1px solid rgb(255 255 255 / 0.08);
+	border-block-end: 1px solid rgb(255 255 255 / 0.08);
 	box-shadow: 0 4px 20px rgb(15 23 42 / 0.12);
 }
 .bar {
@@ -112,7 +112,7 @@ main {
 	border: 1px solid #fef3c7;
 	font-size: 12px;
 	font-weight: 600;
-	margin-bottom: 18px;
+	margin-block-end: 18px;
 }
 @media (prefers-color-scheme: dark) {
 	.badge {
@@ -152,7 +152,7 @@ p {
 }
 .ar {
 	direction: rtl;
-	margin-top: 6px;
+	margin-block-start: 6px;
 }
 .cta {
 	display: inline-flex;
@@ -161,7 +161,7 @@ p {
 	gap: 8px;
 	width: 100%;
 	min-height: 48px;
-	margin-top: 26px;
+	margin-block-start: 26px;
 	padding: 12px 20px;
 	border-radius: 12px;
 	text-decoration: none;

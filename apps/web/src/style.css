@@ -90,7 +90,7 @@ main {
 .bar {
 	height: 60px;
 	gap: 8px;
-	border-bottom: 1px solid rgb(255 255 255 / 0.08);
+	border-block-end: 1px solid rgb(255 255 255 / 0.08);
 }
 .brand {
 	flex: 1;
@@ -196,10 +196,10 @@ main {
 	padding-block: 16px calc(100px + env(safe-area-inset-bottom));
 }
 main:has(.page-shell) {
-	padding-top: 0;
+	padding-block-start: 0;
 }
 .dashboard {
-	margin-top: -64px;
+	margin-block-start: -64px;
 	display: grid;
 	gap: 12px;
 }
@@ -212,12 +212,12 @@ section {
 	border: 1px solid var(--line);
 }
 main > section + section {
-	margin-top: 16px;
+	margin-block-start: 16px;
 }
 h2 {
 	font-size: 16px;
 	font-weight: 650;
-	margin-bottom: 8px;
+	margin-block-end: 8px;
 	line-height: 1.35;
 }
 h2 svg,
@@ -288,7 +288,7 @@ nav a {
 	margin: 0;
 }
 .brief p {
-	margin-top: 4px;
+	margin-block-start: 4px;
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
@@ -305,7 +305,7 @@ nav a {
 	text-align: start;
 }
 .line + .line {
-	border-top: 1px solid var(--line);
+	border-block-start: 1px solid var(--line);
 }
 .line svg {
 	width: 16px;
@@ -457,7 +457,7 @@ aside a[aria-current] {
 .row {
 	justify-content: space-between;
 	flex-wrap: wrap;
-	margin-bottom: 12px;
+	margin-block-end: 12px;
 }
 form {
 	display: grid;
@@ -496,7 +496,7 @@ textarea {
 	padding: 10px 12px;
 	border-radius: 10px;
 	font-weight: 400;
-	margin-top: 6px;
+	margin-block-start: 6px;
 	font-size: 15px;
 	color: var(--ink);
 	transition:
@@ -645,7 +645,8 @@ blockquote {
 	padding: 12px 16px;
 	border-inline-start: 3px solid var(--blue);
 	background: var(--bg);
-	border-radius: 0 10px 10px 0;
+	border-start-end-radius: 10px;
+	border-end-end-radius: 10px;
 	color: var(--ink);
 }
 .page-shell {
@@ -683,7 +684,7 @@ blockquote {
 .page-summary {
 	position: relative;
 	z-index: 2;
-	margin-top: -62px;
+	margin-block-start: -62px;
 	padding: 14px 0;
 	min-height: 82px;
 	border-radius: 14px;
@@ -868,9 +869,9 @@ blockquote {
 	margin: 16px 0 18px;
 }
 .page-head {
-	padding-bottom: 14px;
-	margin-bottom: 16px;
-	border-bottom: 1px solid var(--line);
+	padding-block-end: 14px;
+	margin-block-end: 16px;
+	border-block-end: 1px solid var(--line);
 }
 .page-note {
 	font-size: 13px;
@@ -905,7 +906,7 @@ blockquote {
 	pointer-events: none;
 }
 .search-field input {
-	margin-top: 0;
+	margin-block-start: 0;
 	padding-inline-start: 42px;
 }
 .filter-bar {
@@ -917,7 +918,7 @@ blockquote {
 .record-list {
 	display: grid;
 	gap: 10px;
-	margin-top: 12px;
+	margin-block-start: 12px;
 }
 .record-row {
 	padding: 14px 16px;
@@ -1072,7 +1073,7 @@ blockquote {
 	background: var(--card);
 }
 .agenda-nav {
-	margin-bottom: 0;
+	margin-block-end: 0;
 	gap: 6px;
 }
 .agenda-busy {
@@ -1097,7 +1098,7 @@ blockquote {
 	display: flex;
 	align-items: flex-start;
 	gap: 14px;
-	margin-bottom: 14px;
+	margin-block-end: 14px;
 }
 .assistant-gemini-head p {
 	margin: 4px 0 0;
@@ -1138,7 +1139,7 @@ blockquote {
 	user-select: none;
 }
 .import-box[open] summary {
-	border-bottom: 1px solid var(--line);
+	border-block-end: 1px solid var(--line);
 	background: var(--card);
 }
 .import-body {
@@ -1209,7 +1210,7 @@ blockquote {
 	flex-direction: column;
 	align-items: center;
 	text-align: center;
-	margin-top: -44px;
+	margin-block-start: -44px;
 	position: relative;
 	z-index: 2;
 }
@@ -1287,7 +1288,7 @@ blockquote {
 }
 .profile-remove-photo {
 	min-height: 32px;
-	margin-top: 6px;
+	margin-block-start: 6px;
 	padding: 4px 12px;
 	border-radius: 999px;
 	font-size: 12px;
@@ -1302,14 +1303,14 @@ blockquote {
 	border-color: rgb(248 113 113 / 0.35);
 }
 .profile-name {
-	margin-top: 10px;
+	margin-block-start: 10px;
 	font-size: 19px;
 	font-weight: 700;
 	color: var(--ink);
 	letter-spacing: -0.015em;
 }
 .profile-role {
-	margin-top: 2px;
+	margin-block-start: 2px;
 	font-size: 13px;
 	color: var(--muted);
 }
@@ -1400,8 +1401,8 @@ blockquote {
 }
 .settings-page form {
 	margin: 14px 0 0;
-	padding-top: 20px;
-	border-top: 1px solid var(--line);
+	padding-block-start: 20px;
+	border-block-start: 1px solid var(--line);
 	max-width: 100%;
 }
 .settings-page form h2 {
@@ -1595,7 +1596,7 @@ html.menu-open body {
 	background: var(--card) !important;
 }
 .settings-subhead {
-	margin-bottom: 0;
+	margin-block-end: 0;
 	justify-content: flex-start;
 }
 .settings-review-summary {
@@ -1648,8 +1649,8 @@ html.menu-open body {
 }
 .connection-account {
 	width: 100%;
-	padding-top: 10px;
-	border-top: 1px solid var(--line);
+	padding-block-start: 10px;
+	border-block-start: 1px solid var(--line);
 	display: grid;
 	gap: 8px;
 }
@@ -1659,14 +1660,14 @@ html.menu-open body {
 	color: var(--muted);
 }
 .connection-actions {
-	margin-bottom: 0;
+	margin-block-end: 0;
 	justify-content: flex-start;
 	gap: 8px;
 }
 .form-actions {
 	margin: 6px 0 0;
-	padding-top: 16px;
-	border-top: 1px solid var(--line);
+	padding-block-start: 16px;
+	border-block-start: 1px solid var(--line);
 	justify-content: space-between;
 	align-items: center;
 	gap: 12px;
@@ -1742,7 +1743,7 @@ html.menu-open body {
 	padding: 0;
 	background: rgb(16 40 59 / 0.94);
 	backdrop-filter: blur(12px);
-	border-bottom: 1px solid rgb(255 255 255 / 0.08);
+	border-block-end: 1px solid rgb(255 255 255 / 0.08);
 	box-shadow: 0 4px 20px rgb(15 23 42 / 0.12);
 }
 .login-bar {
@@ -1846,7 +1847,7 @@ html.menu-open body {
 	font-size: 12px;
 	font-weight: 600;
 	letter-spacing: 0.01em;
-	margin-bottom: 18px;
+	margin-block-end: 18px;
 }
 .dark .login-badge {
 	background: rgb(37 99 235 / 0.2);
@@ -1935,9 +1936,9 @@ html.menu-open body {
 	box-shadow: 0 1px 2px rgb(15 23 42 / 0.15);
 }
 .login-highlights {
-	margin-top: 24px;
-	padding-top: 18px;
-	border-top: 1px solid var(--line);
+	margin-block-start: 24px;
+	padding-block-start: 18px;
+	border-block-start: 1px solid var(--line);
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 8px;
@@ -1957,7 +1958,7 @@ html.menu-open body {
 	color: var(--blue);
 }
 .login-foot {
-	margin-top: 20px;
+	margin-block-start: 20px;
 	font-size: 12px;
 	color: var(--muted);
 	text-align: center;
@@ -2038,12 +2039,12 @@ html.menu-open body {
 		color: white;
 	}
 	aside > button {
-		margin-bottom: 8px;
-		padding-bottom: 12px;
+		margin-block-end: 8px;
+		padding-block-end: 12px;
 		border-radius: 12px;
 		color: #f8fafc;
 		font-weight: 650;
-		border-bottom: 1px solid rgb(255 255 255 / 0.08);
+		border-block-end: 1px solid rgb(255 255 255 / 0.08);
 	}
 	aside > button svg {
 		color: #efc588;
@@ -2084,14 +2085,14 @@ html.menu-open body {
 		padding-block: 18px 72px;
 	}
 	.dashboard {
-		margin-top: -70px;
+		margin-block-start: -70px;
 	}
 	.page-hero-band {
 		min-height: 138px;
 		padding-block: 18px 72px;
 	}
 	.page-summary {
-		margin-top: -68px;
+		margin-block-start: -68px;
 		padding: 16px 0;
 		min-height: 88px;
 	}
@@ -2206,7 +2207,7 @@ html.menu-open body {
 	padding: 6px 0;
 }
 .preview p + p {
-	border-top: 1px solid var(--line);
+	border-block-start: 1px solid var(--line);
 }
 summary {
 	cursor: pointer;
@@ -2242,7 +2243,7 @@ summary {
 .ask-form input {
 	flex: 1;
 	min-width: 0;
-	margin-top: 0;
+	margin-block-start: 0;
 	border: 0;
 	background: transparent;
 }
@@ -2252,7 +2253,7 @@ summary {
 	margin-inline-start: auto;
 }
 .chat {
-	margin-bottom: 18px;
+	margin-block-end: 18px;
 	padding: 20px;
 	border-radius: 16px;
 	border: 1px solid rgb(113 100 223 / 0.22);
@@ -2344,7 +2345,7 @@ summary {
 }
 .chat-form input {
 	flex: 1;
-	margin-top: 0;
+	margin-block-start: 0;
 	background: var(--card);
 	min-height: 44px;
 }
@@ -2547,7 +2548,7 @@ summary {
 .week-grid {
 	display: grid;
 	gap: 16px;
-	margin-top: 12px;
+	margin-block-start: 12px;
 }
 @media (min-width: 768px) {
 	.week-grid {
@@ -2607,8 +2608,8 @@ summary {
 	display: flex;
 	align-items: center;
 	gap: 16px;
-	padding-bottom: 16px;
-	border-bottom: 1px solid var(--line);
+	padding-block-end: 16px;
+	border-block-end: 1px solid var(--line);
 }
 .settings-avatar-info {
 	min-width: 0;
@@ -2636,7 +2637,7 @@ summary {
 	margin: 0;
 }
 .settings-quick {
-	margin-top: 4px;
+	margin-block-start: 4px;
 }
 .claude-card {
 	display: grid;
@@ -2719,7 +2720,7 @@ summary {
 }
 .booking-copy-row input {
 	flex: 1 1 220px;
-	margin-top: 0;
+	margin-block-start: 0;
 	font-size: 14px;
 	background: var(--bg);
 }
@@ -2850,7 +2851,7 @@ summary {
 }
 .phone-row select,
 .phone-row input {
-	margin-top: 0;
+	margin-block-start: 0;
 }
 @media (max-width: 420px) {
 	.phone-row {
@@ -2951,7 +2952,8 @@ summary {
 	justify-content: center;
 	color: var(--muted);
 	flex-shrink: 0;
-	margin: -4px -4px 0 0;
+	margin-block: -4px 0;
+	margin-inline: 0 -4px;
 }
 .push-banner-close:hover {
 	opacity: 1;
@@ -3028,7 +3030,7 @@ summary {
 .report-grid {
 	display: grid;
 	gap: 14px;
-	margin-top: 8px;
+	margin-block-start: 8px;
 }
 .alert-row {
 	width: 100%;
