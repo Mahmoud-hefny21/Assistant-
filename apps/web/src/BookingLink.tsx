@@ -50,9 +50,6 @@ export function BookingLink({ t }: { t: T }) {
 						<p>{t("Share your booking link", "شارك رابط الحجز")}</p>
 					</div>
 				</div>
-				<a className="hero-cta" href="#settings">
-					<span>{t("Settings", "الإعدادات")}</span>
-				</a>
 			</div>
 			<section className="page-summary">
 				<div className="page-summary-item">

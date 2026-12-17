@@ -175,10 +175,6 @@ export function Settings({
 						</p>
 					</div>
 				</div>
-				<a className="hero-cta" href="#qr">
-					<QrCode />
-					<span>{t("Booking QR", "رمز الحجز")}</span>
-				</a>
 			</div>
 
 			<section className="page-summary">
