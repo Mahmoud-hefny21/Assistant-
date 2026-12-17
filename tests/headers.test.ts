@@ -90,9 +90,10 @@ test("a cancelled Google connection returns to Connections, and /me carries push
 		expect(broken.headers.get("location")).toBe("/?google=failed#connections");
 		const me = await (await fetch(base + "me", { headers: { cookie } })).json();
 		expect(me.push).toBeNull();
-		expect((await fetch(base + "push", { headers: { cookie } })).status).toBe(
-			404,
-		);
+		// an unknown route says so, which makes a tab running old code reload itself
+		const gone = await fetch(base + "push", { headers: { cookie } });
+		expect(gone.status).toBe(404);
+		expect((await gone.json()).error).toBe("route");
 	} finally {
 		server.close();
 	}

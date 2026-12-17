@@ -41,7 +41,7 @@ import {
 	Send,
 	TriangleAlert,
 } from "lucide-react";
-import { request, type Me, type T } from "./client";
+import { outdated, request, type Me, type T } from "./client";
 import { type Entry, kinds } from "../../../packages/shared/records";
 // Every page the app has; a typed address outside this list, or above the user's role, goes home.
 const pages = [
@@ -1052,3 +1052,5 @@ createRoot(document.getElementById("root")!).render(
 	</QueryClientProvider>,
 );
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+// a page file from the previous deploy is gone once a new one is live
+window.addEventListener("vite:preloadError", outdated);

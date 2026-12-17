@@ -439,6 +439,23 @@ test("review an internal briefing and show authorized decisions and replies", as
 		await page.goto("/#" + typed);
 		await expect(page).toHaveURL(/#home$/);
 	}
+	// a tab running code from before a deploy reloads when it calls a route that no longer exists
+	await page.route(
+		"**/api/v1/report*",
+		(route) =>
+			route.fulfill({
+				status: 404,
+				contentType: "application/json",
+				body: '{"error":"route"}',
+			}),
+		{ times: 1 },
+	);
+	const reloaded = page.waitForEvent("load");
+	await page.evaluate(() => {
+		location.hash = "report";
+	});
+	await reloaded;
+	await page.unroute("**/api/v1/report*");
 });
 test("week view shows seven days with an all-day event beside a meeting", async ({
 	page,

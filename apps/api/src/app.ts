@@ -86,9 +86,7 @@ const errors: ErrorRequestHandler = (err, _req, res, _next) => {
 };
 app.use(errors);
 app.use("/api", (_req, res) =>
-	res
-		.status(404)
-		.json({ error: "missing", requestId: res.get("X-Request-ID") }),
+	res.status(404).json({ error: "route", requestId: res.get("X-Request-ID") }),
 );
 import { resolve } from "node:path";
 app.get("/assets/:name", (req, res, next) => {

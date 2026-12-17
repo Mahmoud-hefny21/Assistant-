@@ -16,6 +16,12 @@ export type Me = {
 	people: { id: string; name: string; role: string }[];
 };
 export type T = (en: string, ar: string) => string;
+// A tab opened before a deploy runs old code: reload it, at most once a minute so a real fault can't loop.
+export function outdated() {
+	if (Date.now() - Number(sessionStorage.reloaded || 0) < 60000) return;
+	sessionStorage.reloaded = Date.now();
+	location.reload();
+}
 let identity: string | undefined;
 export async function request<T = unknown>(
 	path: string,
@@ -42,6 +48,7 @@ export async function request<T = unknown>(
 	}
 	if (!response.ok) {
 		if (response.status === 401 && path !== "me") location.replace("/");
+		if (response.status === 404 && data.error === "route") outdated();
 		throw Error(data.error);
 	}
 	return data;
