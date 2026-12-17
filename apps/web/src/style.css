@@ -3255,30 +3255,23 @@ input[type="checkbox"].switch:checked::after {
 	.uae-row {
 		display: flex;
 		justify-content: flex-end;
-		padding: 8px 14px 0;
+		padding: 6px 14px 0;
 	}
 	.uae-hero {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 4px 12px;
-		border-radius: 12px;
+		gap: 6px;
+		padding: 0 8px;
+		border-radius: 8px;
 		background: rgb(239 197 136 / 0.12);
 		border: 1px solid rgb(239 197 136 / 0.28);
 	}
 	.uae-hero .uae-time {
-		font-size: 20px;
+		font-size: 14px;
 	}
-	.greeting {
-		position: relative;
-	}
-	.greeting:has(.uae-hero) > :is(h1, p) {
-		padding-inline-end: 136px;
-	}
-	.greeting .uae-hero {
-		position: absolute;
-		inset-inline-end: 14px;
-		inset-block-start: 14px;
+	.uae-row + .greeting {
+		min-height: 0;
+		padding-block-start: 2px;
 	}
 	/* slim number cards */
 	.summary,
@@ -3305,5 +3298,20 @@ input[type="checkbox"].switch:checked::after {
 	}
 	.summary a > svg {
 		display: none;
+	}
+}
+/* long app names take two small lines on phones instead of being cut */
+@media (max-width: 420px) {
+	.bar,
+	.brand {
+		gap: 6px;
+	}
+	.brand strong {
+		white-space: normal;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		font-size: 11px;
+		line-height: 1.25;
 	}
 }

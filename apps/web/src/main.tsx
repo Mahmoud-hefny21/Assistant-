@@ -445,6 +445,11 @@ function App() {
 							)}
 						</a>
 					</div>
+					{admin && (
+						<div className="uae-row">
+							<UaeClock t={t} hero />
+						</div>
+					)}
 					{(path === "home" || preview) && (
 						<div className="greeting">
 							<h1>
@@ -458,12 +463,6 @@ function App() {
 									? t("Your action center", "مركز الإجراءات")
 									: t("Your executive briefing", "موجزك التنفيذي")}
 							</p>
-							{admin && <UaeClock t={t} hero />}
-						</div>
-					)}
-					{admin && path !== "home" && !preview && (
-						<div className="uae-row">
-							<UaeClock t={t} hero />
 						</div>
 					)}
 				</header>
