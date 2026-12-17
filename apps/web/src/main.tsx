@@ -458,6 +458,12 @@ function App() {
 									? t("Your action center", "مركز الإجراءات")
 									: t("Your executive briefing", "موجزك التنفيذي")}
 							</p>
+							{admin && <UaeClock t={t} hero />}
+						</div>
+					)}
+					{admin && path !== "home" && !preview && (
+						<div className="uae-row">
+							<UaeClock t={t} hero />
 						</div>
 					)}
 				</header>
@@ -665,16 +671,28 @@ function greet(zone: string, t: T) {
 			: t("Good evening,", "مساء الخير،");
 }
 // the admin works from another country than the owner: the owner's clock stays in sight
-function UaeClock({ t }: { t: T }) {
+// phones show the `hero` copy under the bar, wider screens the one in the bar
+function UaeClock({ t, hero }: { t: T; hero?: boolean }) {
 	const now = useMinute(1000);
+	const parts = new Intl.DateTimeFormat(t("en", "ar"), {
+		timeZone: "Asia/Dubai",
+		hour: "numeric",
+		minute: "2-digit",
+		hour12: true,
+	}).formatToParts(now);
 	return (
-		<span className="uae-clock">
+		<span className={"uae-clock " + (hero ? "uae-hero" : "uae-bar")}>
 			<small>{t("UAE", "الإمارات")}</small>
-			{new Date(now).toLocaleTimeString(t("en", "ar"), {
-				timeZone: "Asia/Dubai",
-				hour: "numeric",
-				minute: "2-digit",
-			})}
+			<span className="uae-time">
+				<b>
+					{parts
+						.filter((p) => p.type !== "dayPeriod")
+						.map((p) => p.value)
+						.join("")
+						.trim()}
+				</b>
+				<i>{parts.find((p) => p.type === "dayPeriod")?.value}</i>
+			</span>
 		</span>
 	);
 }

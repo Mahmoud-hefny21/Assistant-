@@ -3196,3 +3196,114 @@ input[type="checkbox"].switch:checked::after {
 	font-size: 10px;
 	color: #efc588;
 }
+
+/* use the width: narrow phones drop the boxes in boxes, wide screens go two across */
+.record-list {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+}
+.report-grid > * {
+	align-content: start;
+}
+@media (max-width: 639px) {
+	.editor-form .settings-group {
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	.editor-form .settings-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.editor-form .settings-grid > label:has([type="datetime-local"]) {
+		grid-column: 1 / -1;
+	}
+}
+@media (min-width: 1280px) {
+	.editor-form {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+	}
+	.editor-form > :not(.settings-group) {
+		grid-column: 1 / -1;
+	}
+	.editor-form > .settings-group {
+		align-content: start;
+	}
+}
+.uae-time {
+	display: flex;
+	align-items: baseline;
+	gap: 3px;
+	font-variant-numeric: tabular-nums;
+}
+.uae-time b {
+	font-weight: 700;
+}
+.uae-time i {
+	font-style: normal;
+	font-size: 0.72em;
+	color: #efc588;
+}
+.uae-hero,
+.uae-row {
+	display: none;
+}
+@media (max-width: 639px) {
+	.uae-bar {
+		display: none;
+	}
+	.uae-row {
+		display: flex;
+		justify-content: flex-end;
+		padding: 8px 14px 0;
+	}
+	.uae-hero {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 12px;
+		border-radius: 12px;
+		background: rgb(239 197 136 / 0.12);
+		border: 1px solid rgb(239 197 136 / 0.28);
+	}
+	.uae-hero .uae-time {
+		font-size: 20px;
+	}
+	.greeting {
+		position: relative;
+	}
+	.greeting:has(.uae-hero) > :is(h1, p) {
+		padding-inline-end: 136px;
+	}
+	.greeting .uae-hero {
+		position: absolute;
+		inset-inline-end: 14px;
+		inset-block-start: 14px;
+	}
+	/* slim number cards */
+	.summary,
+	.page-summary {
+		padding: 6px 0;
+		min-height: 0;
+	}
+	.summary a,
+	.page-summary-item {
+		gap: 0;
+	}
+	.summary strong,
+	.page-summary-item strong {
+		font-size: 14px;
+	}
+	.summary svg,
+	.page-summary-item strong svg {
+		width: 14px;
+		height: 14px;
+	}
+	.summary a,
+	.page-summary-item span {
+		font-size: 10px;
+	}
+	.summary a > svg {
+		display: none;
+	}
+}
