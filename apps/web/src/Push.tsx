@@ -151,17 +151,30 @@ export function Push({ t }: { t: T }) {
 	const run = async (action: string) =>
 		set(await act(String(appId), action, t));
 	return (
-		<div>
-			<div className="tabs">
-				{[
-					["subscribe", t("Enable push", "تفعيل الإشعارات")],
-					["unsubscribe", t("Disable push", "إيقاف الإشعارات")],
-					["test", t("Send test", "اختبار الإشعارات")],
-				].map(([k, l]) => (
-					<button type="button" key={k} onClick={() => run(k)}>
-						{l}
-					</button>
-				))}
+		<div className="push-box">
+			<div className="push-controls">
+				<button
+					type="button"
+					className="primary"
+					onClick={() => run("subscribe")}
+				>
+					<Bell />
+					<span>{t("Enable push", "تفعيل الإشعارات")}</span>
+				</button>
+				<button
+					type="button"
+					className="btn-secondary"
+					onClick={() => run("unsubscribe")}
+				>
+					<span>{t("Disable push", "إيقاف الإشعارات")}</span>
+				</button>
+				<button
+					type="button"
+					className="btn-secondary"
+					onClick={() => run("test")}
+				>
+					<span>{t("Send test", "اختبار الإشعارات")}</span>
+				</button>
 			</div>
 			<p role="status">{status}</p>
 		</div>

@@ -1030,8 +1030,11 @@ function Dashboard({
 						</span>
 						<ChevronRight />
 					</a>
-					<a href="#settings">
-						{t("Manage company & connections", "إدارة الشركة والاتصالات")}{" "}
+					<a className="line" href="#settings">
+						<Building2 />
+						<span>
+							{t("Manage company & connections", "إدارة الشركة والاتصالات")}
+						</span>
 						<ChevronRight />
 					</a>
 				</section>

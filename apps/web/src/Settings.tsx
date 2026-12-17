@@ -3,6 +3,7 @@ import {
 	Bell,
 	Building2,
 	Camera,
+	Check,
 	Globe,
 	Link2,
 	QrCode,
@@ -202,6 +203,63 @@ export function Settings({
 			</section>
 
 			<section className="page-body-card settings-body">
+				<div className="settings-identity">
+					<div className="profile-avatar-wrap">
+						<div className="profile-avatar">
+							{activePhoto ? (
+								<img alt="" src={activePhoto} />
+							) : tab === "workspace" ? (
+								<Building2 />
+							) : (
+								<UserCircle />
+							)}
+						</div>
+						{tab !== "integrations" && (
+							<label
+								className="profile-avatar-badge"
+								title={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
+							>
+								<Camera />
+								<input
+									className="sr-only"
+									type="file"
+									aria-label={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
+									accept="image/jpeg,image/png,image/webp"
+									onChange={(e) => {
+										const f = e.target.files?.[0];
+										e.target.value = "";
+										pickPhoto(f);
+									}}
+								/>
+							</label>
+						)}
+					</div>
+					<strong className="profile-name">
+						{tab === "workspace" && config
+							? config.company ||
+								me.company ||
+								t("Executive Assistant", "المساعد التنفيذي")
+							: own.name || me.name}
+					</strong>
+					<span className="profile-role">
+						{tab === "workspace" && config
+							? config.ownerEmail || config.timezone
+							: own.title ||
+								(me.role === "admin"
+									? t("Workspace Admin", "مدير مساحة العمل")
+									: t("Owner", "مالك"))}
+					</span>
+					{tab !== "integrations" && activePhoto && (
+						<button
+							type="button"
+							className="profile-remove-photo"
+							onClick={() => setActivePhoto("")}
+						>
+							{t("Remove image", "إزالة الصورة")}
+						</button>
+					)}
+				</div>
+
 				{isAdmin && (
 					<div className="tabs settings-simple-tabs">
 						{tabs.map(([id, label, Icon]) => (
@@ -236,57 +294,11 @@ export function Settings({
 							save();
 						}}
 					>
-						<div className="settings-avatar-row">
-							<div className="profile-avatar-wrap">
-								<div className="profile-avatar">
-									{activePhoto ? (
-										<img alt="" src={activePhoto} />
-									) : tab === "workspace" ? (
-										<Building2 />
-									) : (
-										<UserCircle />
-									)}
-								</div>
-								<label
-									className="profile-avatar-badge"
-									title={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
-								>
-									<Camera />
-									<input
-										className="sr-only"
-										type="file"
-										aria-label={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
-										accept="image/jpeg,image/png,image/webp"
-										onChange={(e) => {
-											const f = e.target.files?.[0];
-											e.target.value = "";
-											pickPhoto(f);
-										}}
-									/>
-								</label>
-							</div>
-							<div className="settings-avatar-info">
-								<strong>
-									{tab === "workspace" && config
-										? config.company ||
-											me.company ||
-											t("Executive Assistant", "المساعد التنفيذي")
-										: own.name || me.name}
-								</strong>
-								{activePhoto && (
-									<button
-										type="button"
-										className="profile-remove-photo"
-										onClick={() => setActivePhoto("")}
-									>
-										{t("Remove image", "إزالة الصورة")}
-									</button>
-								)}
-							</div>
-						</div>
-
 						{tab === "workspace" && config && (
-							<>
+							<div className="settings-group">
+								<h3 className="settings-group-title">
+									{t("Company & access", "الشركة والدخول")}
+								</h3>
 								<div className="settings-grid">
 									{field(
 										t("Company name", "اسم الشركة"),
@@ -316,18 +328,21 @@ export function Settings({
 										)}
 									</p>
 								)}
-								<label className="settings-check">
+								<label className="settings-check switch-row">
+									<span>
+										{t(
+											"Owner reminders 24 hours before events",
+											"تذكير المالك قبل الموعد بيوم",
+										)}
+									</span>
 									<input
+										className="switch"
 										type="checkbox"
 										checked={config.owner.reminders}
 										onChange={(e) =>
 											updateOwner({ reminders: e.target.checked })
 										}
 									/>
-									{t(
-										"Owner reminders 24 hours before events",
-										"تذكير المالك قبل الموعد بيوم",
-									)}
 								</label>
 								<details className="import-box settings-more">
 									<summary>
@@ -383,11 +398,14 @@ export function Settings({
 										</a>
 									</div>
 								</details>
-							</>
+							</div>
 						)}
 
 						{tab === "profile" && (
-							<>
+							<div className="settings-group">
+								<h3 className="settings-group-title">
+									{t("Personal details", "البيانات الشخصية")}
+								</h3>
 								<div className="settings-grid">
 									{field(t("Full name", "الاسم الكامل"), own.name, (name) =>
 										change({ ...own, name }),
@@ -399,17 +417,18 @@ export function Settings({
 										change({ ...own, language }),
 									)}
 								</div>
-								<label className="settings-check">
+								<label className="settings-check switch-row">
+									<span>{t("24-hour reminders", "التذكير قبل ٢٤ ساعة")}</span>
 									<input
+										className="switch"
 										type="checkbox"
 										checked={own.reminders}
 										onChange={(e) =>
 											change({ ...own, reminders: e.target.checked })
 										}
 									/>
-									{t("24-hour reminders", "التذكير قبل ٢٤ ساعة")}
 								</label>
-							</>
+							</div>
 						)}
 
 						{message && <div role="alert">{message}</div>}
@@ -419,7 +438,8 @@ export function Settings({
 							</div>
 							<div className="form-buttons">
 								<button className="primary" disabled={busy} type="submit">
-									{t("Save", "حفظ")}
+									<Check />
+									<span>{t("Save", "حفظ")}</span>
 								</button>
 							</div>
 						</div>
