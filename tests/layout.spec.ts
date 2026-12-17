@@ -434,6 +434,11 @@ test("review an internal briefing and show authorized decisions and replies", as
 		page.getByText(/Google connection was cancelled|تم إلغاء الربط مع جوجل/),
 	).toBeVisible();
 	await expect(page).toHaveURL(/\/#settings$/);
+	// typing an admin page or a made-up page sends the owner home
+	for (const typed of ["operations", "proposal", "owner-setup", "nothing"]) {
+		await page.goto("/#" + typed);
+		await expect(page).toHaveURL(/#home$/);
+	}
 });
 test("week view shows seven days with an all-day event beside a meeting", async ({
 	page,

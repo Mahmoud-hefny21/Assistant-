@@ -42,7 +42,38 @@ import {
 	TriangleAlert,
 } from "lucide-react";
 import { request, type Me, type T } from "./client";
-import type { Entry } from "../../../packages/shared/records";
+import { type Entry, kinds } from "../../../packages/shared/records";
+// Every page the app has; a typed address outside this list, or above the user's role, goes home.
+const pages = [
+	"home",
+	"more",
+	"settings",
+	"connections",
+	"qr",
+	"search",
+	"assistant",
+	"alerts",
+	"hub",
+	"report",
+	"trash",
+	...kinds.filter((k) => k !== "proposal"),
+];
+const adminPages = ["operations", "proposal", "owner-preview", "owner-setup"];
+export function allowed(path: string, admin: boolean) {
+	const [page, id, parent, scope, ...rest] = path.split("/");
+	if (page === "view") return /^[0-9a-f-]{36}$/.test(id ?? "") && !parent;
+	if (page === "new")
+		return (
+			kinds.some((k) => k === id) &&
+			(!parent || /^[0-9a-f-]{36}$/.test(parent)) &&
+			(!scope || /^[a-z]+$/.test(scope)) &&
+			!rest.length
+		);
+	return (
+		id === undefined &&
+		(pages.includes(page) || (admin && adminPages.includes(page)))
+	);
+}
 import "./style.css";
 import { SignInNotice } from "./SignInNotice";
 import { Feedback, Skeleton } from "./Feedback";
@@ -183,6 +214,9 @@ function App() {
 		</button>
 	);
 	const me = user.data;
+	useEffect(() => {
+		if (me && !allowed(path, me.role === "admin")) location.replace("#home");
+	}, [path, me]);
 	// A cold server can take seconds; don't flash the sign-in page at signed-in users meanwhile.
 	if (user.isPending)
 		return (
@@ -538,22 +572,17 @@ function App() {
 										? [12, 10, 4, 5, 6, 7, 11, 8]
 										: [12, 4, 5, 6, 7, 11, 8]
 									).map((i) => {
-											const [key, label, Icon] = nav[i];
-											return (
-												<a
-													key={key}
-													href={"#" + key}
-													className="menu-sheet-item"
-												>
-													<span className="menu-sheet-icon">
-														<Icon />
-													</span>
-													<span className="menu-sheet-label">{label}</span>
-													<ChevronRight className="menu-sheet-arrow" />
-												</a>
-											);
-										},
-									)}
+										const [key, label, Icon] = nav[i];
+										return (
+											<a key={key} href={"#" + key} className="menu-sheet-item">
+												<span className="menu-sheet-icon">
+													<Icon />
+												</span>
+												<span className="menu-sheet-label">{label}</span>
+												<ChevronRight className="menu-sheet-arrow" />
+											</a>
+										);
+									})}
 								</div>
 							</section>
 						) : (
@@ -589,23 +618,22 @@ function App() {
 								? [12, 10, 4, 5, 6, 7, 11, 8]
 								: [12, 4, 5, 6, 7, 11, 8]
 							).map((i) => {
-									const [key, label, Icon] = nav[i];
-									return (
-										<a
-											key={key}
-											href={"#" + key}
-											className="menu-sheet-item"
-											onClick={() => setMenuOpen(false)}
-										>
-											<span className="menu-sheet-icon">
-												<Icon />
-											</span>
-											<span className="menu-sheet-label">{label}</span>
-											<ChevronRight className="menu-sheet-arrow" />
-										</a>
-									);
-								},
-							)}
+								const [key, label, Icon] = nav[i];
+								return (
+									<a
+										key={key}
+										href={"#" + key}
+										className="menu-sheet-item"
+										onClick={() => setMenuOpen(false)}
+									>
+										<span className="menu-sheet-icon">
+											<Icon />
+										</span>
+										<span className="menu-sheet-label">{label}</span>
+										<ChevronRight className="menu-sheet-arrow" />
+									</a>
+								);
+							})}
 						</div>
 					</section>
 				</>
