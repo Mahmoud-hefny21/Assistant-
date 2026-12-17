@@ -15,8 +15,10 @@ import { Skeleton } from "./Feedback";
 import { EditStatus, notify } from "./Feedback";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
+	ArrowLeft,
 	Bell,
 	CalendarDays,
+	Check,
 	CheckCircle2,
 	CheckSquare,
 	ChevronRight,
@@ -30,6 +32,7 @@ import {
 	Search,
 	ShieldCheck,
 	Sparkles,
+	Trash2,
 } from "lucide-react";
 import { here, request, type Me, type T } from "./client";
 import type { Entry, Kind } from "../../../packages/shared/records";
@@ -679,239 +682,291 @@ function Editor({
 			wait(false);
 		}
 	}
+	const EditorIcon =
+		kind === "event"
+			? CalendarDays
+			: kind === "task"
+				? CheckSquare
+				: kind === "request"
+					? Files
+					: kind === "draft"
+						? Mail
+						: LayoutGrid;
 	return (
-		<section>
-			{r && <Grant r={r} t={t} me={me} refresh={refresh} />}
-			{r && kind === "document" && <Versions id={r.id} t={t} />}
-			<form
-				ref={capture}
-				onChange={(e) => {
-					report("");
-					mark(
-						JSON.stringify([...new FormData(e.currentTarget)]) !==
-							initial.current,
-					);
-				}}
-				onInvalid={() =>
-					notify(
-						t("Not saved. Check the fields.", "لم يتم الحفظ. راجع الحقول."),
-						"error",
-					)
-				}
-				onSubmit={(e) => {
-					e.preventDefault();
-					save(e.currentTarget);
-				}}
-			>
-				<h1>{r ? t("Details", "التفاصيل") : t("New entry", "إضافة جديدة")}</h1>
-				<label>
-					{t("Title", "العنوان")}
-					<input
-						required
-						name="title"
-						maxLength={180}
-						defaultValue={r ? r.title : prefill}
-					/>
-				</label>
-				<label>
-					{t("Notes", "ملاحظات")}
-					<textarea
-						rows={5}
-						name="body"
-						maxLength={20000}
-						defaultValue={r?.body}
-					/>
-				</label>
-				<label>
-					{t("Visibility", "الخصوصية")}
-					<select
-						disabled={!!r || !!parent}
-						name="scope"
-						value={scope}
-						onChange={(e) => visibility(e.target.value)}
-					>
-						<option value="confidential">{t("Confidential", "سري")}</option>
-						<option value="shared">{t("Shared", "مشترك")}</option>
-						<option value={me.role === "admin" ? "internal" : "private"}>
-							{t("Only me", "أنا فقط")}
-						</option>
-					</select>
-				</label>
-				{(event || task || kind === "document") && (
-					<label>
-						{event ? t("Start", "البداية") : t("Due date", "الاستحقاق")} ·{" "}
-						{Intl.DateTimeFormat().resolvedOptions().timeZone}
-						<input
-							type="datetime-local"
-							name="start"
-							required={event || repeat}
-							onChange={(e) => {
-								const start = e.currentTarget.value;
-								const end = e.currentTarget.form?.elements.namedItem("end");
-								if (
-									event &&
-									start &&
-									end instanceof HTMLInputElement &&
-									!end.value &&
-									!r
-								)
-									end.value = date(
-										new Date(Date.parse(start) + 3600000).toISOString(),
-									);
-							}}
-							defaultValue={date(r?.start)}
-						/>
-					</label>
-				)}
-				{event && (
-					<label>
-						{t("End", "النهاية")}
-						<input
-							type="datetime-local"
-							name="end"
-							required
-							defaultValue={date(r?.end)}
-						/>
-					</label>
-				)}
-				{(task || event) && !r && (
-					<div className="pair">
+		<div className="page-shell editor-shell">
+			<div className="page-hero-band">
+				<div className="page-hero-main">
+					<span className="page-hero-icon" aria-hidden="true">
+						<EditorIcon />
+					</span>
+					<div className="page-hero-copy">
+						<h1>
+							{r ? t("Details", "التفاصيل") : t("New entry", "إضافة جديدة")}
+						</h1>
+						{r && <p>{r.title}</p>}
+					</div>
+				</div>
+				<a className="hero-cta" href={"#" + kind}>
+					<ArrowLeft className="rtl-flip" />
+					<span>{t("Back", "رجوع")}</span>
+				</a>
+			</div>
+			<section className="page-body-card editor-card">
+				{r && <Grant r={r} t={t} me={me} refresh={refresh} />}
+				{r && kind === "document" && <Versions id={r.id} t={t} />}
+				<form
+					className="editor-form"
+					ref={capture}
+					onChange={(e) => {
+						report("");
+						mark(
+							JSON.stringify([...new FormData(e.currentTarget)]) !==
+								initial.current,
+						);
+					}}
+					onInvalid={() =>
+						notify(
+							t("Not saved. Check the fields.", "لم يتم الحفظ. راجع الحقول."),
+							"error",
+						)
+					}
+					onSubmit={(e) => {
+						e.preventDefault();
+						save(e.currentTarget);
+					}}
+				>
+					<div className="settings-group">
 						<label>
-							{t("Repeat in Dubai time", "التكرار بتوقيت دبي")}
-							<select
-								name="repeat"
-								onChange={(e) => setRepeat(!!e.target.value)}
-							>
-								<option value="">{t("Once", "مرة واحدة")}</option>
-								<option value="daily">{t("Daily", "يومي")}</option>
-								<option value="weekly">{t("Weekly", "أسبوعي")}</option>
-							</select>
+							{t("Title", "العنوان")}
+							<input
+								required
+								dir="auto"
+								name="title"
+								maxLength={180}
+								defaultValue={r ? r.title : prefill}
+							/>
 						</label>
 						<label>
-							{t("Occurrences", "عدد المرات")}
-							<input
-								type="number"
-								name="count"
-								disabled={!repeat}
-								required={repeat}
-								defaultValue={2}
-								min={2}
-								max={26}
+							{t("Notes", "ملاحظات")}
+							<textarea
+								rows={4}
+								dir="auto"
+								name="body"
+								maxLength={20000}
+								defaultValue={r?.body}
 							/>
 						</label>
 					</div>
-				)}
-				{r?.meta.series && (
-					<p>
-						{t("Edit this occurrence only", "تعديل هذا الموعد فقط")} ·{" "}
-						{r.meta.occurrence}/{r.meta.count}
-					</p>
-				)}
-				{task && (
-					<>
-						<label>
-							{t("Assign to", "إسناد إلى")}
-							<select name="assignee" defaultValue={r?.assignee || ""}>
-								<option value="">—</option>
-								{me.people
-									.filter((u) => scope === "shared" || u.id === me.id)
-									.map((u) => (
-										<option key={u.id} value={u.id}>
-											{u.name}
+					<div className="settings-group">
+						<div className="settings-grid">
+							{(event || task || kind === "document") && (
+								<label>
+									{event ? t("Start", "البداية") : t("Due date", "الاستحقاق")} ·{" "}
+									{Intl.DateTimeFormat().resolvedOptions().timeZone}
+									<input
+										type="datetime-local"
+										name="start"
+										required={event || repeat}
+										onChange={(e) => {
+											const start = e.currentTarget.value;
+											const end =
+												e.currentTarget.form?.elements.namedItem("end");
+											if (
+												event &&
+												start &&
+												end instanceof HTMLInputElement &&
+												!end.value &&
+												!r
+											)
+												end.value = date(
+													new Date(Date.parse(start) + 3600000).toISOString(),
+												);
+										}}
+										defaultValue={date(r?.start)}
+									/>
+								</label>
+							)}
+							{event && (
+								<label>
+									{t("End", "النهاية")}
+									<input
+										type="datetime-local"
+										name="end"
+										required
+										defaultValue={date(r?.end)}
+									/>
+								</label>
+							)}
+							<label>
+								{t("Visibility", "الخصوصية")}
+								<select
+									disabled={!!r || !!parent}
+									name="scope"
+									value={scope}
+									onChange={(e) => visibility(e.target.value)}
+								>
+									<option value="confidential">
+										{t("Confidential", "سري")}
+									</option>
+									<option value="shared">{t("Shared", "مشترك")}</option>
+									<option value={me.role === "admin" ? "internal" : "private"}>
+										{t("Only me", "أنا فقط")}
+									</option>
+								</select>
+							</label>
+							<label>
+								{t("Status", "الحالة")}
+								<select name="state" defaultValue={r?.state}>
+									{[
+										"open",
+										...(task ? ["in_progress", "blocked", "completed"] : []),
+										...(kind === "request" ? ["accepted", "declined"] : []),
+										"cancelled",
+									].map((s) => (
+										<option key={s} value={s}>
+											{stateLabel(s, t)}
 										</option>
 									))}
-							</select>
-						</label>
-						<label>
-							{t("Priority", "الأولوية")}
-							<select name="priority" defaultValue={r?.priority ?? 1}>
-								{[
-									t("Low", "منخفضة"),
-									t("Normal", "عادية"),
-									t("High", "عالية"),
-									t("Urgent", "عاجلة"),
-								].map((p, i) => (
-									<option key={p} value={i}>
-										{p}
-									</option>
-								))}
-							</select>
-						</label>
-					</>
+								</select>
+							</label>
+							{task && (
+								<>
+									<label>
+										{t("Assign to", "إسناد إلى")}
+										<select name="assignee" defaultValue={r?.assignee || ""}>
+											<option value="">—</option>
+											{me.people
+												.filter((u) => scope === "shared" || u.id === me.id)
+												.map((u) => (
+													<option key={u.id} value={u.id}>
+														{u.name}
+													</option>
+												))}
+										</select>
+									</label>
+									<label>
+										{t("Priority", "الأولوية")}
+										<select name="priority" defaultValue={r?.priority ?? 1}>
+											{[
+												t("Low", "منخفضة"),
+												t("Normal", "عادية"),
+												t("High", "عالية"),
+												t("Urgent", "عاجلة"),
+											].map((p, i) => (
+												<option key={p} value={i}>
+													{p}
+												</option>
+											))}
+										</select>
+									</label>
+								</>
+							)}
+						</div>
+						{(task || event) && !r && (
+							<div className="settings-grid">
+								<label>
+									{t("Repeat in Dubai time", "التكرار بتوقيت دبي")}
+									<select
+										name="repeat"
+										onChange={(e) => setRepeat(!!e.target.value)}
+									>
+										<option value="">{t("Once", "مرة واحدة")}</option>
+										<option value="daily">{t("Daily", "يومي")}</option>
+										<option value="weekly">{t("Weekly", "أسبوعي")}</option>
+									</select>
+								</label>
+								<label>
+									{t("Occurrences", "عدد المرات")}
+									<input
+										type="number"
+										name="count"
+										disabled={!repeat}
+										required={repeat}
+										defaultValue={2}
+										min={2}
+										max={26}
+									/>
+								</label>
+							</div>
+						)}
+						{r?.meta.series && (
+							<p className="page-note">
+								{t("Edit this occurrence only", "تعديل هذا الموعد فقط")} ·{" "}
+								{r.meta.occurrence}/{r.meta.count}
+							</p>
+						)}
+					</div>
+					{r &&
+						me.role === "admin" &&
+						kind === "note" &&
+						r.scope === "shared" && <Analyze t={t} id={r.id} />}
+					{r?.kind === "request" &&
+						r.meta.booking === "1" &&
+						r.state === "open" && (
+							<button
+								type="button"
+								className="primary"
+								disabled={busy}
+								onClick={async () => {
+									wait(true);
+									try {
+										await request("bookings/" + r.id + "/approve", {});
+										notify(
+											t(
+												"Meeting added to the calendar",
+												"تمت إضافة الموعد إلى التقويم",
+											),
+										);
+										refresh();
+										location.hash = "event";
+									} catch {
+										report(
+											t(
+												"This time now clashes with another meeting. Decline it or contact the person.",
+												"هذا الوقت يتعارض الآن مع موعد آخر. ارفض الطلب أو تواصل مع الشخص.",
+											),
+										);
+									} finally {
+										wait(false);
+									}
+								}}
+							>
+								<Check />
+								<span>{t("Approve booking", "قبول الحجز")}</span>
+							</button>
+						)}
+					{msg && <p role="alert">{msg}</p>}
+					<div className="row form-actions">
+						<div className="form-status">
+							<EditStatus t={t} dirty={dirty} busy={busy} />
+						</div>
+						<div className="form-buttons">
+							<a className="btn-secondary" href={"#" + kind}>
+								{t("Back", "رجوع")}
+							</a>
+							{r?.canTrash && (
+								<button
+									type="button"
+									className="btn-danger"
+									disabled={busy || dirty}
+									onClick={() => recycle(r, false, t, refresh)}
+								>
+									<Trash2 />
+									<span>{t("Move to Trash", "نقل إلى المحذوفات")}</span>
+								</button>
+							)}
+							<button type="submit" className="primary" disabled={busy}>
+								<Check />
+								<span>{t("Save", "حفظ")}</span>
+							</button>
+						</div>
+					</div>
+				</form>
+				{r && kind === "draft" && r.state === "open" && (
+					<SendDraft r={r} t={t} />
 				)}
-				<label>
-					{t("Status", "الحالة")}
-					<select name="state" defaultValue={r?.state}>
-						{[
-							"open",
-							...(task ? ["in_progress", "blocked", "completed"] : []),
-							...(kind === "request" ? ["accepted", "declined"] : []),
-							"cancelled",
-						].map((s) => (
-							<option key={s} value={s}>
-								{stateLabel(s, t)}
-							</option>
-						))}
-					</select>
-				</label>
-				{r &&
-					me.role === "admin" &&
-					kind === "note" &&
-					r.scope === "shared" && <Analyze t={t} id={r.id} />}
-				{r?.kind === "request" &&
-					r.meta.booking === "1" &&
-					r.state === "open" && (
-						<button
-							type="button"
-							className="primary"
-							disabled={busy}
-							onClick={async () => {
-								wait(true);
-								try {
-									await request("bookings/" + r.id + "/approve", {});
-									notify(
-										t(
-											"Meeting added to the calendar",
-											"تمت إضافة الموعد إلى التقويم",
-										),
-									);
-									refresh();
-									location.hash = "event";
-								} catch {
-									report(
-										t(
-											"This time now clashes with another meeting. Decline it or contact the person.",
-											"هذا الوقت يتعارض الآن مع موعد آخر. ارفض الطلب أو تواصل مع الشخص.",
-										),
-									);
-								} finally {
-									wait(false);
-								}
-							}}
-						>
-							{t("Approve booking", "قبول الحجز")}
-						</button>
-					)}
-				<EditStatus t={t} dirty={dirty} busy={busy} />
-				{msg && <p role="alert">{msg}</p>}
-				<div className="row">
-					<a href={"#" + kind}>{t("Back", "رجوع")}</a>
-					{r?.canTrash && (
-						<button
-							type="button"
-							disabled={busy || dirty}
-							onClick={() => recycle(r, false, t, refresh)}
-						>
-							{t("Move to Trash", "نقل إلى المحذوفات")}
-						</button>
-					)}
-					<button type="submit" className="primary" disabled={busy}>
-						{t("Save", "حفظ")}
-					</button>
-				</div>
-			</form>
-			{r && kind === "draft" && r.state === "open" && <SendDraft r={r} t={t} />}
+			</section>
 			{r && <Related r={r} t={t} />}
-		</section>
+		</div>
 	);
 }

@@ -2616,11 +2616,12 @@ summary {
 .switch-row {
 	justify-content: space-between;
 }
-.switch {
+input[type="checkbox"].switch {
 	appearance: none;
 	position: relative;
-	inline-size: 44px;
-	block-size: 24px;
+	width: 44px;
+	height: 24px;
+	min-height: 24px;
 	border-radius: 999px;
 	background: var(--line);
 	border: 0;
@@ -2628,25 +2629,25 @@ summary {
 	flex-shrink: 0;
 	transition: background 0.18s ease;
 }
-.switch::after {
+input[type="checkbox"].switch::after {
 	content: "";
 	position: absolute;
 	inset-block-start: 3px;
 	inset-inline-start: 3px;
-	inline-size: 18px;
-	block-size: 18px;
+	width: 18px;
+	height: 18px;
 	border-radius: 50%;
 	background: white;
 	box-shadow: 0 1px 3px rgb(15 23 42 / 0.25);
 	transition: transform 0.18s ease;
 }
-.switch:checked {
+input[type="checkbox"].switch:checked {
 	background: #2563eb;
 }
-.switch:checked::after {
+input[type="checkbox"].switch:checked::after {
 	transform: translateX(20px);
 }
-[dir="rtl"] .switch:checked::after {
+[dir="rtl"] input[type="checkbox"].switch:checked::after {
 	transform: translateX(-20px);
 }
 .settings-simple-form {
@@ -3050,6 +3051,43 @@ summary {
 	min-height: 38px;
 	padding: 8px 14px;
 	font-size: 13px;
+}
+.editor-card {
+	position: relative;
+	z-index: 2;
+	margin-block-start: -56px;
+}
+.editor-form {
+	max-width: none;
+	margin: 0;
+}
+.editor-form textarea,
+.editor-form input:not([type="checkbox"]),
+.editor-form select {
+	background: var(--card);
+}
+.editor-related {
+	display: grid;
+	gap: 12px;
+}
+.editor-related h2 {
+	margin: 0;
+}
+.related-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding-block-start: 4px;
+}
+/* narrow phones: whole buttons move down a line, their words never split */
+.editor-form .form-buttons {
+	flex-wrap: wrap;
+}
+.editor-form .form-buttons > * {
+	white-space: nowrap;
+}
+[dir="rtl"] .rtl-flip {
+	transform: scaleX(-1);
 }
 .report-grid {
 	display: grid;
