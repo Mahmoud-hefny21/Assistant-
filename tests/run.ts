@@ -58,9 +58,11 @@ else await pg.start();
 try {
 	run("node_modules/prisma/build/index.js", "migrate", "deploy");
 	run("node_modules/prisma/build/index.js", "migrate", "deploy");
-	if (process.argv.includes("browser"))
+	if (process.argv.includes("browser")) {
 		run("node_modules/@playwright/test/cli.js", "test");
-	else run("node_modules/vitest/vitest.mjs", "run");
+		// screenshots only matter when a run fails (run() throws before this)
+		rmSync("test-results", { recursive: true, force: true });
+	} else run("node_modules/vitest/vitest.mjs", "run");
 } finally {
 	if (win) {
 		execFileSync(ctl, ["stop", "-D", directory, "-m", "fast", "-w"], {
