@@ -43,12 +43,79 @@ function setup(appId: string) {
 	});
 	return ready;
 }
-export function Push({ t }: { t: T }) {
-	const [status, set] = useState("");
-	const q = useQuery({
+// Subscribe, unsubscribe or test; returns the status line and shows it as a toast.
+async function act(appId: string, action: string, t: T) {
+	const fail = (m: string) => (notify(m, "error"), m);
+	try {
+		const sdk = await setup(appId);
+		const subscription = sdk.User.PushSubscription;
+		if (action === "subscribe") {
+			await sdk.Notifications.requestPermission();
+			if (Notification.permission !== "granted")
+				return fail(t("Permission denied", "تم رفض الإذن"));
+			await subscription.optIn();
+		}
+		if (!subscription.id)
+			return t(
+				"Waiting for subscription. Try again.",
+				"بانتظار الاشتراك. حاول مرة أخرى.",
+			);
+		await request("push", { action, id: subscription.id });
+		if (action === "unsubscribe") await subscription.optOut();
+		notify(t("Request completed", "تم تنفيذ الطلب"));
+		return t("Request completed", "تم تنفيذ الطلب");
+	} catch {
+		return fail(t("Could not update push notifications", "تعذر تحديث الإشعارات"));
+	}
+}
+const usePush = () =>
+	useQuery({
 		queryKey: ["push"],
 		queryFn: () => request<{ appId: string | null }>("push"),
 	});
+// Shown once per device on opening the site: browsers only ask for permission after a tap, so this is one tap.
+export function PushBanner({ t }: { t: T }) {
+	const appId = usePush().data?.appId;
+	const [hidden, hide] = useState(
+		() =>
+			!("Notification" in window) ||
+			Notification.permission !== "default" ||
+			localStorage.pushAsked === "1",
+	);
+	if (!appId || hidden) return null;
+	const close = () => {
+		localStorage.pushAsked = "1";
+		hide(true);
+	};
+	return (
+		<section className="page-card booking-link" role="region">
+			<p>
+				{t(
+					"Turn on notifications to hear about approvals and meetings right away.",
+					"فعّل الإشعارات عشان توصلك الموافقات والمواعيد أول بأول.",
+				)}
+			</p>
+			<div className="row">
+				<button
+					type="button"
+					className="primary"
+					onClick={async () => {
+						close();
+						await act(appId, "subscribe", t);
+					}}
+				>
+					{t("Turn on notifications", "تفعيل الإشعارات")}
+				</button>
+				<button type="button" className="btn-secondary" onClick={close}>
+					{t("Not now", "ليس الآن")}
+				</button>
+			</div>
+		</section>
+	);
+}
+export function Push({ t }: { t: T }) {
+	const [status, set] = useState("");
+	const q = usePush();
 	const appId = q.data?.appId;
 	if (!appId)
 		return (
@@ -59,40 +126,7 @@ export function Push({ t }: { t: T }) {
 					: t("Not configured", "غير مهيأ")}
 			</p>
 		);
-	async function run(action: string) {
-		try {
-			const sdk = await setup(String(appId));
-			const subscription = sdk.User.PushSubscription;
-			if (action === "subscribe") {
-				await sdk.Notifications.requestPermission();
-				if (Notification.permission !== "granted") {
-					set(t("Permission denied", "تم رفض الإذن"));
-					notify(t("Permission denied", "تم رفض الإذن"), "error");
-					return;
-				}
-				await subscription.optIn();
-			}
-			if (!subscription.id) {
-				set(
-					t(
-						"Waiting for subscription. Try again.",
-						"بانتظار الاشتراك. حاول مرة أخرى.",
-					),
-				);
-				return;
-			}
-			await request("push", { action, id: subscription.id });
-			if (action === "unsubscribe") await subscription.optOut();
-			set(t("Request completed", "تم تنفيذ الطلب"));
-			notify(t("Request completed", "تم تنفيذ الطلب"));
-		} catch {
-			set(t("Could not update push notifications", "تعذر تحديث الإشعارات"));
-			notify(
-				t("Could not update push notifications", "تعذر تحديث الإشعارات"),
-				"error",
-			);
-		}
-	}
+	const run = async (action: string) => set(await act(String(appId), action, t));
 	return (
 		<div>
 			<div className="tabs">

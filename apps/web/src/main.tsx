@@ -58,6 +58,9 @@ const Booking = lazy(() => import("./Booking"));
 const BookingLink = lazy(() =>
 	import("./BookingLink").then((m) => ({ default: m.BookingLink })),
 );
+const PushBanner = lazy(() =>
+	import("./Push").then((m) => ({ default: m.PushBanner })),
+);
 const ClaudeLink = lazy(() =>
 	import("./ClaudeLink").then((m) => ({ default: m.ClaudeLink })),
 );
@@ -425,6 +428,9 @@ function App() {
 					)}
 				</header>
 				<main>
+					<Suspense fallback={null}>
+						<PushBanner t={t} />
+					</Suspense>
 					<Suspense fallback={<Skeleton t={t} />}>
 						{preview ? (
 							<>

@@ -16,3 +16,5 @@ apps/api/src/generated/
 !public/onesignal-icon.png
 
 !public/icon-*.png
+.vercel
+.env*
