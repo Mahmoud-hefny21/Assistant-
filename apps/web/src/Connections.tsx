@@ -76,8 +76,8 @@ export function Connections({ t }: { t: T }) {
 		<div className="connections-box">
 			<p className="page-note">
 				{t(
-					"Read-only imports. Only you can see imported content.",
-					"استيراد للقراءة فقط. المحتوى المستورد متاح لك وحدك.",
+					"Only you can see imported content. Gmail is read-only; approved meetings are also added to Google Calendar.",
+					"المحتوى المستورد متاح لك وحدك. Gmail للقراءة فقط، والاجتماعات المعتمدة تُضاف أيضًا إلى تقويم Google.",
 				)}
 			</p>
 			<div className="connections-grid">

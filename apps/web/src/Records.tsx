@@ -1,7 +1,7 @@
 import { SendDraft } from "./SendDraft";
 import { Grant } from "./Grant";
 import { flushSync } from "react-dom";
-import { Trash, recycle } from "./Trash";
+import { Trash, purge, recycle } from "./Trash";
 import { Reports } from "./Reports";
 import { stateLabel } from "./state";
 import { ImportChat } from "./ImportChat";
@@ -256,13 +256,12 @@ export default function Records(props: Props) {
 		kind === "proposal"
 			? (
 					{
-						"": t("All", "الكل"),
+						"": t("To review", "للمراجعة"),
 						pending: t("Pending", "بانتظار المراجعة"),
 						snoozed: t("Snoozed", "مؤجل"),
-						approved: t("Approved", "معتمد"),
 						rejected: t("Rejected", "مرفوض"),
 					} as Record<string, string>
-				)[filter] || t("All", "الكل")
+				)[filter] || t("To review", "للمراجعة")
 			: ["task", "request"].includes(kind)
 				? (
 						{
@@ -438,10 +437,9 @@ export default function Records(props: Props) {
 				{kind === "proposal" && (
 					<div className="tabs">
 						{[
-							["", t("All", "الكل")],
+							["", t("To review", "للمراجعة")],
 							["pending", t("Pending", "بانتظار المراجعة")],
 							["snoozed", t("Snoozed", "مؤجل")],
-							["approved", t("Approved", "معتمد")],
 							["rejected", t("Rejected", "مرفوض")],
 						].map(([k, label]) => (
 							<button
@@ -575,6 +573,17 @@ function Editor({
 					</p>
 				)}
 				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
+				{r && kind === "proposal" && ["approved", "rejected"].includes(r.state) && (
+					<button
+						type="button"
+						className="btn-danger"
+						onClick={async () => {
+							if (await purge(r.id, t, refresh)) location.hash = "proposal";
+						}}
+					>
+						{t("Delete forever", "حذف نهائي")}
+					</button>
+				)}
 				{!readOnly && kind === "message" && r && <Related r={r} t={t} />}
 				{me.role === "admin" && kind === "message" && r?.scope === "shared" && (
 					<Analyze t={t} id={r.id} />

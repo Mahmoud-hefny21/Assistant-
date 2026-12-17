@@ -128,6 +128,88 @@ test("setup persists, rejects stale changes, role violations and CSRF", async ()
 		expect(
 			(await db.item.findUniqueOrThrow({ where: { id: meeting.id } })).state,
 		).toBe("open");
+		// delete forever: only from Trash, and the row really leaves the database
+		const erase = (id: string) =>
+			fetch(base + "trash/" + id, {
+				method: "DELETE",
+				headers: { ...headers, "Idempotency-Key": randomUUID() },
+			});
+		expect((await erase(meeting.id)).status).toBe(404);
+		const gone = await db.item.create({
+			data: { ...values, state: "cancelled", previousState: "open" },
+		});
+		const child = await db.item.create({
+			data: { ...values, parentId: gone.id, state: "cancelled" },
+		});
+		expect((await erase(gone.id)).status).toBe(409);
+		await db.item.delete({ where: { id: child.id } });
+		await db.alert.create({
+			data: { userId: meeting.author, itemId: gone.id, version: 1, type: "x" },
+		});
+		expect((await erase(gone.id)).status).toBe(200);
+		expect(await db.item.findUnique({ where: { id: gone.id } })).toBeNull();
+		// Review lists only what still needs a look; the home cards count what is ahead
+		const decided = await db.item.create({
+			data: {
+				author: meeting.author,
+				kind: "proposal",
+				scope: "review",
+				state: "approved",
+				title: "decided",
+				body: "",
+				search: "decided",
+			},
+		});
+		const listed = await (
+			await fetch(base + "items?kind=proposal", { headers })
+		).json();
+		expect(listed.rows.map((r: { id: string }) => r.id)).not.toContain(
+			decided.id,
+		);
+		const home = async () =>
+			(
+				await fetch(
+					base + "home?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z",
+					{ headers },
+				)
+			).json();
+		const before = await home();
+		const day = (n: number) => new Date(Date.now() + n * 86400000);
+		for (const n of [30, -30]) {
+			await db.item.create({
+				data: { ...values, start: day(n), end: day(n + 0.01) },
+			});
+			await db.item.create({
+				data: { ...values, kind: "task", start: day(n), end: null },
+			});
+		}
+		const after = await home();
+		expect(after.meetings - before.meetings).toBe(1);
+		expect(after.upcoming - before.upcoming).toBe(1);
+		// Review suggestions: only decided ones, and only the admin's own
+		const other = await db.user.findUniqueOrThrow({ where: { role: "owner" } });
+		for (const [state, author, status] of [
+			["pending", meeting.author, 404],
+			["rejected", other.id, 404],
+			["rejected", meeting.author, 200],
+			["approved", meeting.author, 200],
+		] as const) {
+			const p = await db.item.create({
+				data: {
+					author,
+					kind: "proposal",
+					scope: "review",
+					state,
+					title: "p",
+					body: "",
+					search: "p",
+				},
+			});
+			expect((await erase(p.id)).status).toBe(status);
+			expect(!!(await db.item.findUnique({ where: { id: p.id } }))).toBe(
+				status !== 200,
+			);
+		}
 		expect((await move(3, "trash")).status).toBe(200);
 		await db.session.update({
 			where: { hash: hash(key) },

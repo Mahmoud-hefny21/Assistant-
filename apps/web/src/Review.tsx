@@ -187,14 +187,33 @@ export function Review({
 		)
 			return;
 		try {
-			await request("review/" + r.id, {
-				action,
-				version: r.version,
-				title,
-				body,
-				confirmed: action === "approved",
-			});
-			notify(t("Decision saved", "تم حفظ القرار"));
+			const { calendar } = await request<{ calendar: string }>(
+				"review/" + r.id,
+				{
+					action,
+					version: r.version,
+					title,
+					body,
+					confirmed: action === "approved",
+				},
+			);
+			if (calendar === "failed")
+				notify(
+					t(
+						"Saved here, but not added to Google Calendar. Reconnect Google Calendar in Settings.",
+						"تم الحفظ هنا، لكن لم يُضف إلى تقويم Google. أعد ربط تقويم Google من الإعدادات.",
+					),
+					"error",
+				);
+			else
+				notify(
+					calendar === "added"
+						? t(
+								"Saved and added to Google Calendar",
+								"تم الحفظ والإضافة إلى تقويم Google",
+							)
+						: t("Decision saved", "تم حفظ القرار"),
+				);
 			flushSync(() => {
 				rename(r.title);
 				edit(r.body);

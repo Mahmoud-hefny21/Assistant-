@@ -55,6 +55,39 @@ export async function recycle(
 		);
 	}
 }
+export async function purge(id: string, t: T, refresh: () => void) {
+	if (
+		!confirm(
+			t(
+				"Delete forever? This cannot be undone.",
+				"حذف نهائي؟ لا يمكن التراجع.",
+			),
+		)
+	)
+		return false;
+	try {
+		await request("trash/" + id, undefined, "DELETE");
+		refresh();
+		notify(t("Deleted permanently", "تم الحذف نهائيًا"), "removed");
+		return true;
+	} catch (e) {
+		notify(
+			(e as Error).message === "linked"
+				? t(
+						"Other records are linked to this one. Delete them first.",
+						"توجد سجلات مرتبطة بهذا السجل. احذفها أولاً.",
+					)
+				: (e as Error).message === "delivery"
+					? t(
+							"This has a send history, so it is kept.",
+							"له سجل إرسال، لذلك يتم الاحتفاظ به.",
+						)
+					: t("Could not delete.", "تعذر الحذف."),
+			"error",
+		);
+		return false;
+	}
+}
 export function Trash({ t, refresh }: { t: T; refresh: () => void }) {
 	const q = useInfiniteQuery({
 		queryKey: ["trash"],
@@ -142,6 +175,14 @@ export function Trash({ t, refresh }: { t: T; refresh: () => void }) {
 								>
 									<RotateCcw />
 									<span>{t("Restore", "استرجاع")}</span>
+								</button>
+								<button
+									type="button"
+									className="btn-danger"
+									onClick={() => purge(r.id, t, refresh)}
+								>
+									<Trash2 />
+									<span>{t("Delete forever", "حذف نهائي")}</span>
 								</button>
 							</div>
 						))}

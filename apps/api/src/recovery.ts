@@ -1,8 +1,11 @@
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "./db.ts";
 import { actor, ensure } from "./auth.ts";
 import { changes } from "./live.ts";
+import { root } from "./documents.ts";
 import { recoverable } from "../../../packages/shared/records.ts";
 
 export const recovery = Router();
@@ -29,6 +32,59 @@ recovery.get("/trash", async (req, res) => {
 		rows: rows.slice(0, 40),
 		next: rows.length > 40 ? rows[39].id : null,
 	});
+});
+// Permanent delete: a record already in Trash, or a Review suggestion that was already decided.
+recovery.delete("/trash/:id", async (req, res) => {
+	const user = actor(res);
+	const id = z.uuid().parse(req.params.id);
+	const request = z.uuid().parse(req.get("Idempotency-Key"));
+	await db.$transaction(async (tx) => {
+		const row = await tx.item.findFirst({
+			where: {
+				id,
+				author: user.id,
+				accountId: null,
+				external: null,
+				OR: [
+					{ kind: { in: [...recoverable] }, previousState: { not: null } },
+					{
+						kind: "proposal",
+						scope: "review",
+						state: { in: ["approved", "rejected"] },
+					},
+				],
+			},
+		});
+		ensure(row, 404, "missing");
+		ensure(
+			!(await tx.item.count({ where: { parentId: id } })),
+			409,
+			"linked",
+		);
+		// a send attempt is history that must stay
+		ensure(
+			!(await tx.delivery.count({ where: { itemId: id } })),
+			409,
+			"delivery",
+		);
+		const files = await tx.revision.findMany({
+			where: { itemId: id },
+			select: { sha: true },
+		});
+		await tx.alert.deleteMany({ where: { itemId: id } });
+		await tx.revision.deleteMany({ where: { itemId: id } });
+		await tx.item.delete({ where: { id } });
+		// the same file may belong to another record: keep it then
+		for (const { sha } of files)
+			if (!(await tx.revision.count({ where: { sha } })))
+				await tx.payload.deleteMany({ where: { sha } });
+		await tx.audit.create({
+			data: { userId: user.id, request, target: id, action: "purge" },
+		});
+	});
+	await rm(resolve(root(), id), { recursive: true, force: true });
+	changes.emit("changed", user.id);
+	res.json({ ok: true });
 });
 recovery.post("/trash/:id", async (req, res) => {
 	const user = actor(res);

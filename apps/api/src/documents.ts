@@ -7,7 +7,7 @@ import { actor, hash, ensure } from "./auth.ts";
 import { db } from "./db.ts";
 import { visible } from "./records.ts";
 export const documents = Router();
-const root = () => resolve(process.env.FILE_ROOT || ".local/files");
+export const root = () => resolve(process.env.FILE_ROOT || ".local/files");
 async function authorize(id: string, user: ReturnType<typeof actor>) {
 	const item = await db.item.findFirst({
 		where: { id: z.uuid().parse(id), kind: "document", ...visible(user) },

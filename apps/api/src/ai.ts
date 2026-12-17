@@ -1,3 +1,4 @@
+import { pushEvent } from "./google.ts";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "./db.ts";
@@ -355,7 +356,7 @@ export async function decide(
 		});
 		if (seen) {
 			ensure(seen.target === id);
-			return;
+			return null;
 		}
 		const row = await tx.item.findFirst({
 			where: { id, scope: "review", kind: "proposal" },
@@ -418,14 +419,19 @@ export async function decide(
 				},
 			});
 			await alert(tx, item, u.id);
+			await tx.audit.create({
+				data: { request, userId: u.id, target: id, action: d.action },
+			});
+			return item;
 		}
 		await tx.audit.create({
 			data: { request, userId: u.id, target: id, action: d.action },
 		});
+		return null;
 	});
 }
 ai.post("/review/:id", async (req, res) => {
-	await decide(
+	const item = await decide(
 		actor(res),
 		z.uuid().parse(req.params.id),
 		req.body,
@@ -435,7 +441,12 @@ ai.post("/review/:id", async (req, res) => {
 		"changed",
 		req.body.action === "approved" ? undefined : actor(res).id,
 	);
-	res.json({ ok: true });
+	// after the approval is saved: a Google problem must not undo it
+	const calendar =
+		item?.kind === "event" && item.start && item.end
+			? await pushEvent({ ...item, start: item.start, end: item.end })
+			: "none";
+	res.json({ ok: true, calendar });
 });
 // After each background sync: free Gemini only, Shared messages and notes only, results wait in Review for approval.
 export async function autoAnalyze(stop: number) {

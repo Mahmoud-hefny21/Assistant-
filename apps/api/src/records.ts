@@ -79,6 +79,7 @@ export async function alert(
 }
 import type { RequestHandler } from "express";
 import { nearName } from "../../../packages/shared/fuzzy.ts";
+import { period } from "./period.ts";
 const listItems: RequestHandler = async (req, res) => {
 	const u = actor(res);
 	const { kind, q, cursor, parent, from, to, filter } = z
@@ -122,7 +123,10 @@ const listItems: RequestHandler = async (req, res) => {
 					}
 				: filter
 					? { state: filter }
-					: {}),
+					: // Review lists only what still needs a look
+						kind === "proposal" && !search
+						? { state: { in: ["pending", "snoozed"] } }
+						: {}),
 	};
 	if (cursor)
 		ensure(
@@ -318,6 +322,8 @@ records.get("/home", async (req, res) => {
 		replies,
 		done,
 		due,
+		meetings,
+		upcoming,
 	] = await Promise.all([
 		db.item.groupBy({ by: ["kind"], where: open, _count: true }),
 		db.item.findMany({
@@ -403,10 +409,23 @@ records.get("/home", async (req, res) => {
 			},
 		}),
 		db.item.count({ where: { ...open, kind: "task", start: { lt: to } } }),
+		// the summary cards: everything still ahead, not only today
+		db.item.count({
+			where: { ...open, kind: "event", end: { gt: new Date() } },
+		}),
+		db.item.count({
+			where: {
+				...open,
+				kind: "task",
+				AND: [{ OR: [{ start: null }, { start: { gte: new Date() } }] }],
+			},
+		}),
 	]);
 	res.json({
 		done,
 		due,
+		meetings,
+		upcoming,
 		counts: Object.fromEntries(counts.map((c) => [c.kind, c._count])),
 		decisions,
 		replies: replies.map(({ parent, ...row }) => ({
@@ -453,17 +472,18 @@ records.post("/ask", async (req, res) => {
 			title: q.slice(0, 180),
 			items: [],
 		});
-	if (/tomorrow|بكر[هةا]|غدا/.test(text)) {
-		const items = await find(
-			{
-				kind: { in: ["event", "task"] },
-				start: between(start + day, start + 2 * day),
-			},
-			20,
-		);
-		return void res.json({ intent: "tomorrow", items });
-	}
-	if (/week|اسبوع|السبوع/.test(text)) {
+	// "meetings next week" asks about meetings only
+	const only = /meeting|appointment|اجتماع|ميعاد|مواعيد/.test(text)
+		? "event"
+		: /\btasks?\b|مهم[هة]|مهام|تاسك/.test(text)
+			? "task"
+			: null;
+	const kind = only ?? { in: ["event" as const, "task" as const] };
+	// looking back: a summary of the past week
+	if (
+		/week|اسبوع|السبوع/.test(text) &&
+		/summar|recap|last week|past week|لخص|ملخص|اللي فات|الماضي/.test(text)
+	) {
 		const win = { gte: new Date(+now - 7 * day), lt: now };
 		const [completed, meetings, messages, briefings] = await Promise.all([
 			db.item.count({
@@ -528,16 +548,43 @@ records.post("/ask", async (req, res) => {
 			items: [...drafts, ...requests],
 		});
 	}
-	if (/today|النهارد[هة]|انهارد[هة]|اليوم/.test(text)) {
-		const items = await find(
-			{ kind: { in: ["event", "task"] }, start: between(start, start + day) },
-			20,
-		);
-		return void res.json({ intent: "today", items });
+	const when = period(text, start);
+	if (when) {
+		const items = await find({ kind, start: between(when.from, when.to) }, 20);
+		const span = when.to - when.from === day;
+		return void res.json({
+			intent:
+				span && when.from === start
+					? "today"
+					: span && when.from === start + day
+						? "tomorrow"
+						: "period",
+			from: new Date(when.from).toISOString(),
+			to: new Date(when.to).toISOString(),
+			items,
+		});
 	}
-	const terms = [
-		...new Set(text.split(/\s+/).filter((w) => w.length > 1)),
-	].slice(0, 6);
+	// words that say nothing about which record is wanted
+	const filler = new Set(
+		"ورايا حاجه حاجة what whats do does did i my me we have has got the a an is are of for to in on any show list find about please next upcoming coming meeting meetings appointment appointments task tasks schedule ايه اية عندي انا في من عن على هو هي ورايا وريني هات فين الجاي الجاية القادم القادمة اجتماع اجتماعات الاجتماع الاجتماعات ميعاد مواعيد المواعيد مهمة مهام المهام".split(
+			" ",
+		),
+	);
+	const words = text
+		.replace(/['’]/g, "")
+		.split(/[\s?؟!.,،]+/)
+		.filter((w) => w.length > 1);
+	const terms = [...new Set(words.filter((w) => !filler.has(w)))].slice(0, 6);
+	// "what's next?", "my meetings", "ورايا ايه": everything still ahead
+	if (!terms.length && words.length) {
+		const items = await find(
+			only === "event"
+				? { kind, end: { gt: now } }
+				: { kind, start: { gte: new Date(start) } },
+			/next|الجاي|القادم/.test(text) && only ? 1 : 20,
+		);
+		return void res.json({ intent: "upcoming", items });
+	}
 	const items = !terms.length
 		? []
 		: await find(

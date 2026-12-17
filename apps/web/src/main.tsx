@@ -669,6 +669,8 @@ function useMinute() {
 type HomeData = {
 	done?: number;
 	due?: number;
+	meetings?: number;
+	upcoming?: number;
 	decisions: Entry[];
 	replies: (Entry & { sender: string })[];
 	counts: Record<string, number>;
@@ -740,8 +742,8 @@ function Dashboard({
 			minute: "2-digit",
 		});
 	const summary = [
-		["event", t("Meetings", "اجتماعات"), CalendarDays, d.agenda.length],
-		["task", t("Tasks", "المهام"), CheckCircle2, d.counts.task],
+		["event", t("Meetings", "اجتماعات"), CalendarDays, d.meetings],
+		["task", t("Tasks", "المهام"), CheckCircle2, d.upcoming],
 		["alerts", t("Updates", "تحديثات"), Mail, d.alerts],
 		admin
 			? ([

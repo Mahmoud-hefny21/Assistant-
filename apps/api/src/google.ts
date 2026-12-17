@@ -13,7 +13,7 @@ export const google = Router();
 const scopes = {
 	send: "https://www.googleapis.com/auth/gmail.send",
 	gmail: "https://www.googleapis.com/auth/gmail.readonly",
-	calendar: "https://www.googleapis.com/auth/calendar.readonly",
+	calendar: "https://www.googleapis.com/auth/calendar.events",
 };
 const provider = z.enum(["gmail", "calendar", "send"]);
 export function oauth() {
@@ -151,8 +151,55 @@ type GEvent = {
 	updated: string;
 	start?: { dateTime?: string; date?: string };
 	end?: { dateTime?: string; date?: string };
+	extendedProperties?: { private?: { assistant?: string } };
 };
+// Copies an approved meeting into every connected Google Calendar (admin's and owner's).
+export async function pushEvent(item: {
+	id: string;
+	title: string;
+	body: string;
+	start: Date;
+	end: Date;
+}) {
+	const accounts = await db.account.findMany({
+		where: { provider: "calendar", secret: { not: "" } },
+	});
+	let failed = false;
+	for (const a of accounts)
+		try {
+			const client = oauth();
+			client.setCredentials({
+				refresh_token: unseal(
+					a.secret,
+					[a.userId, a.provider, a.address].join(":"),
+				),
+			});
+			await client.request({
+				url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+				method: "POST",
+				data: {
+					// our own id, so a repeat cannot make a second event
+					id: item.id.replaceAll("-", ""),
+					summary: item.title,
+					description: item.body,
+					start: { dateTime: item.start.toISOString() },
+					end: { dateTime: item.end.toISOString() },
+					extendedProperties: { private: { assistant: item.id } },
+				},
+				timeout: 10000,
+			});
+		} catch (e) {
+			const code = (e as { response?: { status: number } }).response?.status;
+			if (code !== 409) {
+				console.warn("calendar push", code);
+				failed = true;
+			}
+		}
+	return !accounts.length ? "none" : failed ? "failed" : "added";
+}
 export async function ingestEvent(a: Account, u: User, e: GEvent) {
+	// an event this app wrote is already a record here: importing it would show it twice
+	if (e.extendedProperties?.private?.assistant) return;
 	const where = { accountId_external: { accountId: a.id, external: e.id } };
 	const old = await db.item.findUnique({ where });
 	if (old?.meta && (old.meta as { stamp: string }).stamp === e.updated) return;

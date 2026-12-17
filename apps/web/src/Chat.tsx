@@ -16,16 +16,34 @@ type Answer = {
 		| "overdue"
 		| "waiting"
 		| "week"
+		| "period"
+		| "upcoming"
 		| "remind"
 		| "search";
 	items: Hit[];
+	from?: string;
+	to?: string;
 	title?: string;
 	stats?: { completed: number; meetings: number; messages: number };
 };
 type Turn = { id: string; q: string; a?: Answer; failed?: boolean };
 
-function say(a: Answer, t: T) {
+function say(a: Answer, t: T, zone: string) {
 	const n = a.items.length;
+	const date = (ms: number) =>
+		new Date(ms).toLocaleDateString(t("en", "ar"), {
+			timeZone: zone,
+			weekday: "short",
+			month: "short",
+			day: "numeric",
+		});
+	// `to` is the midnight after the last day
+	const first = a.from ? date(Date.parse(a.from)) : "";
+	const last = a.to ? date(Date.parse(a.to) - 3600000) : "";
+	const range =
+		first === last
+			? t(`On ${first}`, `يوم ${first}`)
+			: t(`From ${first} to ${last}`, `من ${first} إلى ${last}`);
 	const s = a.stats;
 	return {
 		today: n
@@ -53,6 +71,12 @@ function say(a: Answer, t: T) {
 			"I can open a task for you to confirm. Nothing is created until you save it.",
 			"يمكنني فتح مهمة لتأكيدها. لن يتم إنشاء شيء قبل أن تحفظها.",
 		),
+		period: n
+			? t(`${range}: ${n} item(s):`, `${range}: ${n} عنصر:`)
+			: t(`${range}: nothing is scheduled.`, `${range}: لا شيء مجدول.`),
+		upcoming: n
+			? t("Coming up:", "القادم:")
+			: t("Nothing is coming up.", "لا شيء قادم."),
 		search: n
 			? t("I found these records:", "وجدت هذه السجلات:")
 			: t("No matching records.", "لا توجد سجلات مطابقة."),
@@ -126,6 +150,7 @@ export default function Chat({
 	const prompts = [
 		t("What do I have today?", "عندي إيه النهارده؟"),
 		t("What do I have tomorrow?", "عندي إيه بكرة؟"),
+		t("What do I have next week?", "عندي إيه الأسبوع الجاي؟"),
 		t("Who is waiting for my reply?", "مين مستني مني رد؟"),
 		t("What is overdue?", "إيه الحاجات اللي اتأخرت؟"),
 		t("Summarize last week", "لخصلي آخر أسبوع"),
@@ -155,7 +180,7 @@ export default function Chat({
 						<p className="chat-q">{turn.q}</p>
 						{turn.a ? (
 							<div className="chat-a">
-								<p>{say(turn.a, t)}</p>
+								<p>{say(turn.a, t, zone)}</p>
 								{turn.a.intent === "remind" && (
 									<button
 										type="button"

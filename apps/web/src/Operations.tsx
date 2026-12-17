@@ -143,6 +143,7 @@ export default function Operations({
 		send: t("Send requested", "طلب إرسال"),
 		trash: t("Moved to Trash", "نقل للمحذوفات"),
 		restore: t("Restored", "استرجاع"),
+		purge: t("Deleted permanently", "حذف نهائي"),
 		end_sessions: t("Ended owner sessions", "إنهاء جلسات صاحبة الشركة"),
 		analysis_failed: t("Analysis failed", "تعذر التحليل"),
 		import: t("Imported", "استيراد"),
