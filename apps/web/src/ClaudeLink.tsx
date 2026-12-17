@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { Check, Copy, Link2, RefreshCw, Sparkles, Unlink } from "lucide-react";
 import { request, type T } from "./client";
 
 // The admin's Claude (Duet) connector link. Only its hash is stored, so the link is shown once, right after it is made.
@@ -27,20 +27,24 @@ export function ClaudeLink({ t }: { t: T }) {
 		}
 	}
 	return (
-		<section className="page-card booking-link">
-			<h2>
-				<Sparkles />
-				{t("Claude connector", "ربط Claude")}
-			</h2>
-			<p>
-				{t(
-					"Let Claude (with your own Claude account) read your emails and calendar and add suggestions here. In Claude: Settings → Connectors → Add custom connector, then paste this link. Claude only sees Shared records, never private or confidential ones, and everything it adds waits in Review for your approval.",
-					"خلّي Claude (بحسابك العادي) يقرأ إيميلاتك وتقويمك ويضيف اقتراحات هنا. في Claude: الإعدادات ← Connectors ← Add custom connector، والصق هذا الرابط. لا يرى Claude إلا السجلات المشتركة، ولا يرى الخاص أو السري أبدًا، وكل ما يضيفه ينتظر موافقتك في المراجعة.",
-				)}
-			</p>
+		<section className="page-card claude-card">
+			<div className="claude-head">
+				<span className="record-icon icon-indigo" aria-hidden="true">
+					<Sparkles />
+				</span>
+				<div>
+					<h2>{t("Claude connector", "ربط Claude")}</h2>
+					<p className="page-note">
+						{t(
+							"Let Claude read your Shared records and send suggestions to Review. Private and confidential records are never shared.",
+							"اسمح لـ Claude بقراءة السجلات المشتركة وإرسال الاقتراحات للمراجعة. لا تُشارك السجلات الخاصة أو السرية أبدًا.",
+						)}
+					</p>
+				</div>
+			</div>
 			{url ? (
-				<>
-					<p>
+				<div className="claude-token-box">
+					<p className="claude-warning">
 						<strong>
 							{t(
 								"Copy it now: for safety this link is shown only once. Treat it like a password.",
@@ -48,13 +52,13 @@ export function ClaudeLink({ t }: { t: T }) {
 							)}
 						</strong>
 					</p>
-					<input
-						readOnly
-						value={url}
-						aria-label={t("Claude connector link", "رابط ربط Claude")}
-						onFocus={(e) => e.currentTarget.select()}
-					/>
-					<div className="row">
+					<div className="booking-copy-row">
+						<input
+							readOnly
+							value={url}
+							aria-label={t("Claude connector link", "رابط ربط Claude")}
+							onFocus={(e) => e.currentTarget.select()}
+						/>
 						<button
 							type="button"
 							className="primary"
@@ -63,22 +67,28 @@ export function ClaudeLink({ t }: { t: T }) {
 								copy(true);
 							}}
 						>
-							{copied ? t("Copied", "تم النسخ") : t("Copy link", "نسخ الرابط")}
+							{copied ? <Check /> : <Copy />}
+							<span>
+								{copied ? t("Copied", "تم النسخ") : t("Copy link", "نسخ الرابط")}
+							</span>
 						</button>
 					</div>
-				</>
+				</div>
 			) : null}
 			{link.isPending ? null : !link.data?.on ? (
-				<button
-					type="button"
-					className="primary"
-					disabled={busy}
-					onClick={() => set(true)}
-				>
-					{t("Create Claude link", "إنشاء رابط Claude")}
-				</button>
+				<div className="claude-actions">
+					<button
+						type="button"
+						className="primary"
+						disabled={busy}
+						onClick={() => set(true)}
+					>
+						<Link2 />
+						<span>{t("Create Claude link", "إنشاء رابط Claude")}</span>
+					</button>
+				</div>
 			) : (
-				<div className="row">
+				<div className="row claude-actions">
 					<button
 						type="button"
 						className="btn-secondary"
@@ -93,7 +103,8 @@ export function ClaudeLink({ t }: { t: T }) {
 							)
 						}
 					>
-						{t("New link", "رابط جديد")}
+						<RefreshCw />
+						<span>{t("New link", "رابط جديد")}</span>
 					</button>
 					<button
 						type="button"
@@ -109,7 +120,8 @@ export function ClaudeLink({ t }: { t: T }) {
 							)
 						}
 					>
-						{t("Disconnect", "فصل")}
+						<Unlink />
+						<span>{t("Disconnect", "فصل")}</span>
 					</button>
 				</div>
 			)}

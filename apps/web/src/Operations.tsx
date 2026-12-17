@@ -98,9 +98,14 @@ export default function Operations({
 		}
 	}
 	const reload = (
-		<button type="button" disabled={q.isFetching} onClick={() => q.refetch()}>
+		<button
+			type="button"
+			className="hero-cta"
+			disabled={q.isFetching}
+			onClick={() => q.refetch()}
+		>
 			<RefreshCw />
-			{t("Refresh", "تحديث")}
+			<span>{t("Refresh", "تحديث")}</span>
 		</button>
 	);
 	if (q.isError)
@@ -163,16 +168,48 @@ export default function Operations({
 	);
 	const configured = t("Configured", "تم الإعداد");
 	return (
-		<div className="operations">
-			<section>
-				<div className="row">
-					<h1>{t("Operations", "مركز الإدارة")}</h1>
-					{reload}
+		<div className="page-shell operations">
+			<div className="page-hero-band">
+				<div className="page-hero-main">
+					<span className="page-hero-icon" aria-hidden="true">
+						<Activity />
+					</span>
+					<div className="page-hero-copy">
+						<h1>{t("Operations", "مركز الإدارة")}</h1>
+						<p>
+							{t("Last checked", "آخر فحص")} ·{" "}
+							{stamp(new Date(q.dataUpdatedAt).toISOString())} · {me.timezone}
+						</p>
+					</div>
 				</div>
-				<p>
-					{t("Last checked", "آخر فحص")} ·{" "}
-					{stamp(new Date(q.dataUpdatedAt).toISOString())} · {me.timezone}
-				</p>
+				{reload}
+			</div>
+			<section className="page-summary">
+				<div className="page-summary-item">
+					<strong>
+						<ShieldCheck className="sum-blue" />
+						{d.review.toLocaleString(t("en", "ar"))}
+					</strong>
+					<span>{t("AI review", "مراجعة")}</span>
+				</div>
+				<div className="page-summary-item">
+					<strong>
+						<Activity className="sum-emerald" />
+						{d.sessions.toLocaleString(t("en", "ar"))}
+					</strong>
+					<span>{t("Sessions", "الجلسات")}</span>
+				</div>
+				<div className="page-summary-item">
+					<strong>
+						<TriangleAlert
+							className={issues.length ? "sum-rose" : "sum-gold"}
+						/>
+						{issues.length.toLocaleString(t("en", "ar"))}
+					</strong>
+					<span>{t("Issues", "تنبيهات")}</span>
+				</div>
+			</section>
+			<section className="page-body-card">
 				<div className="tabs">
 					<a className="primary" href="#proposal">
 						{t("AI review", "مراجعة المقترحات")} · {d.review}

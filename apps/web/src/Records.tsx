@@ -15,6 +15,7 @@ import { Skeleton } from "./Feedback";
 import { EditStatus, notify } from "./Feedback";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
+	Bell,
 	CalendarDays,
 	CheckCircle2,
 	CheckSquare,
@@ -110,45 +111,107 @@ export default function Records(props: Props) {
 			{t("Unavailable or access denied", "غير متاح أو غير مصرح")}
 		</p>
 	);
-	if (page === "alerts")
+	if (page === "alerts") {
+		const unread = alerts.data?.filter((a) => !a.read).length ?? 0;
 		return (
-			<section>
-				<h1>{t("Notifications", "الإشعارات")}</h1>
-				{alerts.isPending
-					? loading
-					: alerts.error
-						? error
-						: alerts.data?.length
-							? alerts.data.map((a) => (
-									<button
-										key={a.id}
-										type="button"
-										className="line"
-										onClick={async () => {
-											try {
-												await request("alerts/" + a.id, {});
-											} catch {
-												return notify(
-													t(
-														"Could not mark as read",
-														"تعذر تحديد الإشعار كمقروء",
-													),
-													"error",
-												);
-											}
-											if (!a.read)
-												notify(t("Marked as read", "تم التحديد كمقروء"));
-											refresh();
-											location.hash = "view/" + a.itemId;
-										}}
+			<div className="page-shell">
+				<div className="page-hero-band">
+					<div className="page-hero-main">
+						<span className="page-hero-icon" aria-hidden="true">
+							<Bell />
+						</span>
+						<div className="page-hero-copy">
+							<h1>{t("Notifications", "الإشعارات")}</h1>
+							<p>
+								{t(
+									"Stay on top of approvals, updates, and reminders.",
+									"تابع الموافقات والتحديثات والتذكيرات أولًا بأول.",
+								)}
+							</p>
+						</div>
+					</div>
+				</div>
+				<section className="page-summary">
+					<div className="page-summary-item">
+						<strong>
+							<Bell className="sum-blue" />
+							{(alerts.data?.length ?? 0).toLocaleString(t("en", "ar"))}
+						</strong>
+						<span>{t("Total", "الكل")}</span>
+					</div>
+					<div className="page-summary-item">
+						<strong>
+							<Sparkles className="sum-rose" />
+							{unread.toLocaleString(t("en", "ar"))}
+						</strong>
+						<span>{t("Unread", "غير مقروء")}</span>
+					</div>
+					<div className="page-summary-item">
+						<strong>
+							<CheckCircle2 className="sum-emerald" />
+							{unread ? t("Attention", "تحتاج مراجعة") : t("Caught up", "مكتمل")}
+						</strong>
+						<span>{t("Status", "الحالة")}</span>
+					</div>
+				</section>
+				<section className="page-body-card">
+					{alerts.isPending ? (
+						loading
+					) : alerts.error ? (
+						error
+					) : alerts.data?.length ? (
+						<div className="record-list">
+							{alerts.data.map((a) => (
+								<button
+									key={a.id}
+									type="button"
+									className="record-row alert-row"
+									onClick={async () => {
+										try {
+											await request("alerts/" + a.id, {});
+										} catch {
+											return notify(
+												t(
+													"Could not mark as read",
+													"تعذر تحديد الإشعار كمقروء",
+												),
+												"error",
+											);
+										}
+										if (!a.read)
+											notify(t("Marked as read", "تم التحديد كمقروء"));
+										refresh();
+										location.hash = "view/" + a.itemId;
+									}}
+								>
+									<span
+										className={
+											"record-icon " + (a.read ? "icon-blue" : "icon-rose")
+										}
+										aria-hidden="true"
 									>
-										{!a.read && "● "}
-										{a.item.title}
-									</button>
-								))
-							: empty}
-			</section>
+										<Bell />
+									</span>
+									<span className="record-body">
+										<strong className="record-title">
+											{!a.read && "● "}
+											{a.item.title}
+										</strong>
+										<small className="record-meta">
+											{a.read ? t("Read", "مقروء") : t("New", "جديد")}
+										</small>
+									</span>
+									<ChevronRight className="record-arrow" />
+								</button>
+							))}
+						</div>
+					) : (
+						empty
+					)}
+				</section>
+			</div>
 		);
+	}
 	if (page === "trash") return <Trash t={t} refresh={refresh} />;
 	if (page === "report") return <Reports t={t} zone={me.timezone} />;
 	if (page === "event") return <Agenda t={t} zone={me.timezone} />;

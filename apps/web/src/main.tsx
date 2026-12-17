@@ -35,6 +35,7 @@ import {
 	ShieldCheck,
 	Globe,
 	Lock,
+	QrCode,
 	X,
 	Clock,
 	Send,
@@ -60,9 +61,6 @@ const BookingLink = lazy(() =>
 );
 const PushBanner = lazy(() =>
 	import("./Push").then((m) => ({ default: m.PushBanner })),
-);
-const ClaudeLink = lazy(() =>
-	import("./ClaudeLink").then((m) => ({ default: m.ClaudeLink })),
 );
 const Operations = lazy(() => import("./Operations"));
 const cache = new QueryClient({
@@ -321,6 +319,7 @@ function App() {
 		["more", t("More", "المزيد"), Menu],
 		["operations", t("Operations", "مركز الإدارة"), Activity],
 		["trash", t("Trash", "المحذوفات"), Trash2],
+		["qr", t("Booking QR", "رمز الحجز"), QrCode],
 	] as const;
 	const links = (ids: number[]) =>
 		ids.map((i) => {
@@ -369,8 +368,8 @@ function App() {
 				</button>
 				{links(
 					admin
-						? [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 8]
-						: [0, 2, 3, 4, 5, 6, 7, 11, 8],
+						? [0, 1, 2, 3, 4, 5, 6, 7, 12, 10, 11, 8]
+						: [0, 2, 3, 4, 5, 6, 7, 12, 11, 8],
 				)}
 			</aside>
 			<div className="workspace">
@@ -455,8 +454,10 @@ function App() {
 							<Home t={t} me={me} />
 						) : path === "operations" && admin ? (
 							<Operations t={t} me={me} refresh={refresh} />
+						) : path === "qr" ? (
+							<BookingLink t={t} />
 						) : path === "settings" || ownerSetup || path === "connections" ? (
-							<>
+							<div className="settings-stack">
 								<Settings
 									key={path}
 									ownerSetup={ownerSetup}
@@ -465,8 +466,6 @@ function App() {
 									me={me}
 									refresh={refresh}
 								/>
-								{path === "settings" && !ownerSetup && <BookingLink t={t} />}
-								{path === "settings" && admin && <ClaudeLink t={t} />}
 								<section className="row settings-footer">
 									<button
 										type="button"
@@ -521,7 +520,7 @@ function App() {
 										</button>
 									</div>
 								</section>
-							</>
+							</div>
 						) : path === "more" ? (
 							<section className="more menu-sheet">
 								<div className="menu-sheet-head">
@@ -535,8 +534,10 @@ function App() {
 									</a>
 								</div>
 								<div className="menu-sheet-list">
-									{(admin ? [10, 4, 5, 6, 7, 11, 8] : [4, 5, 6, 7, 11, 8]).map(
-										(i) => {
+									{(admin
+										? [12, 10, 4, 5, 6, 7, 11, 8]
+										: [12, 4, 5, 6, 7, 11, 8]
+									).map((i) => {
 											const [key, label, Icon] = nav[i];
 											return (
 												<a
@@ -584,8 +585,10 @@ function App() {
 							</button>
 						</div>
 						<div className="menu-sheet-list">
-							{(admin ? [10, 4, 5, 6, 7, 11, 8] : [4, 5, 6, 7, 11, 8]).map(
-								(i) => {
+							{(admin
+								? [12, 10, 4, 5, 6, 7, 11, 8]
+								: [12, 4, 5, 6, 7, 11, 8]
+							).map((i) => {
 									const [key, label, Icon] = nav[i];
 									return (
 										<a

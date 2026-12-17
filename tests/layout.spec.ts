@@ -199,21 +199,23 @@ for (const role of ["admin", "owner"] as const)
 			await expect(
 				page.getByRole("button", { name: "Remove image" }),
 			).toBeVisible();
-			await page.getByRole("button", { name: "Save & continue" }).click();
+			await page.getByRole("button", { name: "Save", exact: true }).click();
 			await expect(toast).toContainText("Saved successfully");
 			await expect(dirty).toHaveCount(0);
 			await toast.getByRole("button").click();
-			await page.getByRole("button", { name: "Back", exact: true }).click();
 			await page.getByRole("button", { name: "Remove image" }).click();
 			await expect(dirty).toHaveText("Unsaved changes");
-			await page.getByRole("button", { name: "Save & continue" }).click();
+			await page.getByRole("button", { name: "Save", exact: true }).click();
 			await expect(toast).toContainText("Image removed successfully");
 			await toast.getByRole("button").click();
 			await expect(page.getByLabel("Authorized Google email")).toBeVisible();
 			await page.getByLabel("Authorized Google email").fill("owner@googl.com");
 			await expect(page.getByText(/Personal Gmail accounts/)).toBeVisible();
 			await page.getByLabel("Authorized Google email").fill("");
-			await page.getByRole("button", { name: "AI", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Connections", exact: true })
+				.click();
+			await page.getByText("AI settings & limits").click();
 			await expect(
 				page.getByText("Test data only.", { exact: false }),
 			).toBeVisible();
@@ -565,7 +567,7 @@ test("a visitor books through the owner's QR link and the admin sees the QR", as
 			},
 		]);
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto("/#settings");
+		await page.goto("/#qr");
 		await page.reload();
 		await expect(page.locator(".booking-qr")).toBeVisible();
 		await expect(page.getByLabel("Booking link")).toHaveValue(/#book\//);

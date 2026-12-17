@@ -1,3 +1,4 @@
+import { Bell, X } from "lucide-react";
 import { notify } from "./Feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -88,17 +89,36 @@ export function PushBanner({ t }: { t: T }) {
 		hide(true);
 	};
 	return (
-		<section className="page-card push-banner" role="region">
-			<p>
-				{t(
-					"Turn on notifications to hear about approvals and meetings right away.",
-					"فعّل الإشعارات عشان توصلك الموافقات والمواعيد أول بأول.",
-				)}
-			</p>
-			<div className="row">
+		<section
+			className="push-banner"
+			aria-label={t("Notifications", "الإشعارات")}
+		>
+			<div className="push-banner-top">
+				<span className="push-banner-icon" aria-hidden="true">
+					<Bell />
+				</span>
+				<div className="push-banner-copy">
+					<strong>{t("Stay updated", "ابقَ على اطلاع")}</strong>
+					<p>
+						{t(
+							"Turn on notifications to hear about approvals and meetings right away.",
+							"فعّل الإشعارات عشان توصلك الموافقات والمواعيد أول بأول.",
+						)}
+					</p>
+				</div>
 				<button
 					type="button"
-					className="primary"
+					className="push-banner-close"
+					aria-label={t("Dismiss", "إغلاق")}
+					onClick={close}
+				>
+					<X />
+				</button>
+			</div>
+			<div className="push-banner-actions">
+				<button
+					type="button"
+					className="push-banner-cta"
 					onClick={async () => {
 						close();
 						await act(appId, "subscribe", t);
@@ -106,7 +126,7 @@ export function PushBanner({ t }: { t: T }) {
 				>
 					{t("Turn on notifications", "تفعيل الإشعارات")}
 				</button>
-				<button type="button" className="btn-secondary" onClick={close}>
+				<button type="button" className="push-banner-skip" onClick={close}>
 					{t("Not now", "ليس الآن")}
 				</button>
 			</div>
