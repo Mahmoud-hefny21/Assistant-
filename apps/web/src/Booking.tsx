@@ -7,63 +7,68 @@ import {
 	Clock,
 	Globe,
 } from "lucide-react";
+import {
+	getExampleNumber,
+	parsePhoneNumberFromString,
+} from "libphonenumber-js/mobile";
+import examples from "libphonenumber-js/mobile/examples";
 import { request, type T } from "./client";
 
 type Page = { name: string; company: string; zone: string; slots: string[] };
 
 const COUNTRIES = [
-	["+20", "Egypt", "مصر"],
-	["+971", "UAE", "الإمارات"],
-	["+966", "Saudi Arabia", "السعودية"],
-	["+965", "Kuwait", "الكويت"],
-	["+974", "Qatar", "قطر"],
-	["+973", "Bahrain", "البحرين"],
-	["+968", "Oman", "عُمان"],
-	["+962", "Jordan", "الأردن"],
-	["+961", "Lebanon", "لبنان"],
-	["+970", "Palestine", "فلسطين"],
-	["+964", "Iraq", "العراق"],
-	["+963", "Syria", "سوريا"],
-	["+967", "Yemen", "اليمن"],
-	["+212", "Morocco", "المغرب"],
-	["+216", "Tunisia", "تونس"],
-	["+213", "Algeria", "الجزائر"],
-	["+218", "Libya", "ليبيا"],
-	["+249", "Sudan", "السودان"],
-	["+1", "USA / Canada", "أمريكا / كندا"],
-	["+44", "United Kingdom", "المملكة المتحدة"],
-	["+49", "Germany", "ألمانيا"],
-	["+33", "France", "فرنسا"],
-	["+39", "Italy", "إيطاليا"],
-	["+34", "Spain", "إسبانيا"],
-	["+31", "Netherlands", "هولندا"],
-	["+41", "Switzerland", "سويسرا"],
-	["+46", "Sweden", "السويد"],
-	["+47", "Norway", "النرويج"],
-	["+45", "Denmark", "الدنمارك"],
-	["+43", "Austria", "النمسا"],
-	["+32", "Belgium", "بلجيكا"],
-	["+351", "Portugal", "البرتغال"],
-	["+30", "Greece", "اليونان"],
-	["+48", "Poland", "بولندا"],
-	["+90", "Turkey", "تركيا"],
-	["+91", "India", "الهند"],
-	["+92", "Pakistan", "باكستان"],
-	["+880", "Bangladesh", "بنغلاديش"],
-	["+63", "Philippines", "الفلبين"],
-	["+62", "Indonesia", "إندونيسيا"],
-	["+60", "Malaysia", "ماليزيا"],
-	["+65", "Singapore", "سنغافورة"],
-	["+86", "China", "الصين"],
-	["+81", "Japan", "اليابان"],
-	["+82", "South Korea", "كوريا الجنوبية"],
-	["+61", "Australia", "أستراليا"],
-	["+64", "New Zealand", "نيوزيلندا"],
-	["+55", "Brazil", "البرازيل"],
-	["+52", "Mexico", "المكسيك"],
-	["+27", "South Africa", "جنوب أفريقيا"],
-	["+234", "Nigeria", "نيجيريا"],
-	["+254", "Kenya", "كينيا"],
+	["+20", "EG", "Egypt", "مصر"],
+	["+971", "AE", "UAE", "الإمارات"],
+	["+966", "SA", "Saudi Arabia", "السعودية"],
+	["+965", "KW", "Kuwait", "الكويت"],
+	["+974", "QA", "Qatar", "قطر"],
+	["+973", "BH", "Bahrain", "البحرين"],
+	["+968", "OM", "Oman", "عُمان"],
+	["+962", "JO", "Jordan", "الأردن"],
+	["+961", "LB", "Lebanon", "لبنان"],
+	["+970", "PS", "Palestine", "فلسطين"],
+	["+964", "IQ", "Iraq", "العراق"],
+	["+963", "SY", "Syria", "سوريا"],
+	["+967", "YE", "Yemen", "اليمن"],
+	["+212", "MA", "Morocco", "المغرب"],
+	["+216", "TN", "Tunisia", "تونس"],
+	["+213", "DZ", "Algeria", "الجزائر"],
+	["+218", "LY", "Libya", "ليبيا"],
+	["+249", "SD", "Sudan", "السودان"],
+	["+1", "US", "USA / Canada", "أمريكا / كندا"],
+	["+44", "GB", "United Kingdom", "المملكة المتحدة"],
+	["+49", "DE", "Germany", "ألمانيا"],
+	["+33", "FR", "France", "فرنسا"],
+	["+39", "IT", "Italy", "إيطاليا"],
+	["+34", "ES", "Spain", "إسبانيا"],
+	["+31", "NL", "Netherlands", "هولندا"],
+	["+41", "CH", "Switzerland", "سويسرا"],
+	["+46", "SE", "Sweden", "السويد"],
+	["+47", "NO", "Norway", "النرويج"],
+	["+45", "DK", "Denmark", "الدنمارك"],
+	["+43", "AT", "Austria", "النمسا"],
+	["+32", "BE", "Belgium", "بلجيكا"],
+	["+351", "PT", "Portugal", "البرتغال"],
+	["+30", "GR", "Greece", "اليونان"],
+	["+48", "PL", "Poland", "بولندا"],
+	["+90", "TR", "Turkey", "تركيا"],
+	["+91", "IN", "India", "الهند"],
+	["+92", "PK", "Pakistan", "باكستان"],
+	["+880", "BD", "Bangladesh", "بنغلاديش"],
+	["+63", "PH", "Philippines", "الفلبين"],
+	["+62", "ID", "Indonesia", "إندونيسيا"],
+	["+60", "MY", "Malaysia", "ماليزيا"],
+	["+65", "SG", "Singapore", "سنغافورة"],
+	["+86", "CN", "China", "الصين"],
+	["+81", "JP", "Japan", "اليابان"],
+	["+82", "KR", "South Korea", "كوريا الجنوبية"],
+	["+61", "AU", "Australia", "أستراليا"],
+	["+64", "NZ", "New Zealand", "نيوزيلندا"],
+	["+55", "BR", "Brazil", "البرازيل"],
+	["+52", "MX", "Mexico", "المكسيك"],
+	["+27", "ZA", "South Africa", "جنوب أفريقيا"],
+	["+234", "NG", "Nigeria", "نيجيريا"],
+	["+254", "KE", "Kenya", "كينيا"],
 ] as const;
 
 // Public page behind the owner's QR: pick a free time, leave full details, wait for confirmation.
@@ -110,12 +115,15 @@ export default function Booking() {
 	const [chosen, choose] = useState("");
 	const shown = days.has(chosen) ? chosen : [...days.keys()][0];
 
-	function combinePhone(raw: string) {
-		const trimmed = raw.trim();
-		if (trimmed.startsWith("+")) return trimmed;
-		const local = trimmed.replace(/^0+/, "");
-		return `${dial} ${local}`.trim();
-	}
+	const [local, setLocal] = useState("");
+	const iso = COUNTRIES.find(([code]) => code === dial)![1];
+	// mobile metadata: a landline or a wrong prefix is not valid
+	const parsed = parsePhoneNumberFromString(local, iso);
+	const example = getExampleNumber(iso, examples)?.formatNational() || "";
+	const hint = t(
+		`Mobile number, e.g. ${example}`,
+		`رقم موبايل، مثال: ${example}`,
+	);
 
 	return (
 		<div className="login">
@@ -191,7 +199,7 @@ export default function Booking() {
 								e.preventDefault();
 								const f = new FormData(e.currentTarget);
 								const name = String(f.get("name") || "").trim();
-								const phone = combinePhone(String(f.get("phone") || ""));
+								const phone = parsed!.formatInternational();
 								const topic = String(f.get("topic") || "").trim();
 								const note = String(f.get("note") || "").trim();
 								wait(true);
@@ -315,7 +323,7 @@ export default function Booking() {
 												value={dial}
 												onChange={(e) => setDial(e.target.value)}
 											>
-												{COUNTRIES.map(([code, en, arName]) => (
+												{COUNTRIES.map(([code, , en, arName]) => (
 													<option key={code + en} value={code}>
 														{code} · {t(en, arName)}
 													</option>
@@ -327,29 +335,30 @@ export default function Booking() {
 												required
 												dir="ltr"
 												inputMode="tel"
-												maxLength={16}
+												maxLength={20}
+												ref={(el) =>
+													el?.setCustomValidity(
+														local && !parsed?.isValid() ? hint : "",
+													)
+												}
+												value={local}
 												aria-label={t("Phone number", "رقم الهاتف")}
 												aria-describedby="phone-hint"
-												pattern="\+?(?:[ \(\)\-]*[0-9]){6,}[ \(\)\-]*"
 												onChange={(e) => {
 													// Arabic digits become 0-9; letters and symbols never land
-													e.target.value = e.target.value
+													const digits = e.target.value
 														.replace(/[٠-٩۰-۹]/g, (c) =>
 															String(c.charCodeAt(0) & 15),
 														)
 														.replace(/[^0-9+ ()-]/g, "");
+													setLocal(digits);
 												}}
 												autoComplete="tel-national"
-												placeholder={
-													dial === "+20" ? "10 1234 5678" : "50 123 4567"
-												}
+												placeholder={example}
 											/>
 										</div>
 										<small id="phone-hint" className="field-hint">
-											{t(
-												"Numbers only, at least 6 digits",
-												"أرقام فقط، ٦ أرقام على الأقل",
-											)}
+											{hint}
 										</small>
 									</div>
 									<label>

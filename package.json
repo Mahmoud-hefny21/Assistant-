@@ -24,6 +24,7 @@
     "express-rate-limit": "8",
     "google-auth-library": "10",
     "helmet": "8",
+    "libphonenumber-js": "^1.13.19",
     "lucide-react": "latest",
     "pg-boss": "12",
     "qrcode": "^1.5.4",

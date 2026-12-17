@@ -64,6 +64,17 @@ test("public booking shows only free times, holds the slot, and becomes a meetin
 					start,
 				}),
 			});
+		// a landline is refused: bookings take mobile numbers only
+		const landline = await fetch(base + "book/" + token, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				name: "Visitor " + tag,
+				phone: "+971 4 123 4567",
+				start: wanted,
+			}),
+		});
+		expect(landline.status).toBe(400);
 		expect((await book(wanted)).status).toBe(200);
 		expect((await page()).slots).not.toContain(wanted);
 		expect((await book(wanted)).status).toBe(409);

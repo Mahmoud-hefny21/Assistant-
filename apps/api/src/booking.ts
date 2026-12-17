@@ -1,5 +1,6 @@
 import { json, Router } from "express";
 import { rateLimit } from "express-rate-limit";
+import { parsePhoneNumberFromString } from "libphonenumber-js/mobile";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db } from "./db.ts";
@@ -99,7 +100,7 @@ booking.post(
 					.string()
 					.trim()
 					.regex(/^\+?[0-9 ()-]{7,20}$/)
-					.refine((v) => v.replace(/\D/g, "").length >= 7),
+					.refine((v) => parsePhoneNumberFromString(v)?.isValid()),
 				topic: z
 					.string()
 					.transform((v) => v.replace(/\p{C}/gu, "").trim())

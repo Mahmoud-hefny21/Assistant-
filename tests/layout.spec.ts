@@ -573,8 +573,12 @@ test("a visitor books through the owner's QR link and the admin sees the QR", as
 			path: "test-results/booking-invalid.png",
 			fullPage: true,
 		});
+		// a UAE landline is not a mobile
+		await phone.fill("04 123 4567");
+		await expect(phone).toHaveJSProperty("validity.valid", false);
 		await phone.fill("٥٠ 123 4567");
 		await expect(phone).toHaveValue("50 123 4567");
+		await expect(phone).toHaveJSProperty("validity.valid", true);
 		await page.getByLabel("Topic").fill("Partnership");
 		await page.getByLabel("Booking details").fill("Discuss Q3 partnership");
 		await page.screenshot({
