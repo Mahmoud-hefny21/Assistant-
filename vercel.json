@@ -1,45 +1,45 @@
 {
-  "buildCommand": "npm run generate && npm run build",
-  "outputDirectory": "dist",
-  "functions": {
-    "api/index.ts": {
-      "maxDuration": 240
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/api/v1/:path*",
-      "destination": "/api"
-    }
-  ],
-  "schedules": {
-    "background-sync": {
-      "schedule": "*/15 * * * *",
-      "path": "/api/v1/cron",
-      "requestMethod": "GET"
-    }
-  },
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; img-src 'self' data:"
-        }
-      ]
-    }
-  ]
+	"buildCommand": "npm run generate && npm run build",
+	"outputDirectory": "dist",
+	"functions": {
+		"api/index.ts": {
+			"maxDuration": 240
+		}
+	},
+	"rewrites": [
+		{
+			"source": "/api/v1/:path*",
+			"destination": "/api"
+		}
+	],
+	"schedules": {
+		"background-sync": {
+			"schedule": "*/15 * * * *",
+			"path": "/api/v1/cron",
+			"requestMethod": "GET"
+		}
+	},
+	"headers": [
+		{
+			"source": "/(.*)",
+			"headers": [
+				{
+					"key": "X-Content-Type-Options",
+					"value": "nosniff"
+				},
+				{
+					"key": "X-Frame-Options",
+					"value": "DENY"
+				},
+				{
+					"key": "Referrer-Policy",
+					"value": "no-referrer"
+				},
+				{
+					"key": "Content-Security-Policy",
+					"value": "default-src 'self'; script-src 'self' https://cdn.onesignal.com; connect-src 'self' https://*.onesignal.com; worker-src 'self'; frame-src 'self' https://*.onesignal.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; img-src 'self' data:"
+				}
+			]
+		}
+	]
 }
