@@ -18,6 +18,8 @@ app.use(
 							connectSrc: ["'self'", "https://*.onesignal.com"],
 							workerSrc: ["'self'"],
 							frameSrc: ["'self'", "https://*.onesignal.com"],
+							// notification icons in the OneSignal prompt come from its image host
+							imgSrc: ["'self'", "data:", "https://img.os-content.com"],
 						}
 					: {}),
 				styleSrc: ["'self'"],
@@ -65,16 +67,22 @@ const errors: ErrorRequestHandler = (err, _req, res, _next) => {
 	const conflict =
 		["P2002", "P2004", "P2025", "P2034"].includes(err?.code) ||
 		err?.meta?.driverAdapterError?.cause?.originalCode === "23P01";
-	res.status(known ? err.status : invalid ? 400 : conflict ? 409 : 500).json({
-		error: known
-			? err.message
-			: invalid
-				? "invalid"
-				: conflict
-					? "conflict"
-					: "unavailable",
-		requestId: res.get("X-Request-ID"),
-	});
+	// body parsers report oversized or unsupported uploads with their own 4xx status
+	const rejected = !known && err?.type && err.status >= 400 && err.status < 500;
+	res
+		.status(
+			known || rejected ? err.status : invalid ? 400 : conflict ? 409 : 500,
+		)
+		.json({
+			error: known
+				? err.message
+				: invalid || rejected
+					? "invalid"
+					: conflict
+						? "conflict"
+						: "unavailable",
+			requestId: res.get("X-Request-ID"),
+		});
 };
 app.use(errors);
 app.use("/api", (_req, res) =>

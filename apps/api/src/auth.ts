@@ -92,10 +92,18 @@ auth.use(
 		},
 	}),
 );
-auth.get("/login", async (req, res) => {
+// Signing in needs no session, so one address must not be able to fill the shared challenge table.
+const logins = rateLimit({
+	limit: 20,
+	windowMs: 300000,
+	handler: () => {
+		throw new Failure(429, "limit");
+	},
+});
+auth.get("/login", logins, async (req, res) => {
 	const google = client();
 	await db.challenge.deleteMany({ where: { expires: { lte: new Date() } } });
-	ensure((await db.challenge.count()) < 128, 429, "limit");
+	ensure((await db.challenge.count()) < 1000, 429, "limit");
 	const state = token(),
 		nonce = token();
 	const existing = read(req.headers.cookie, "__Host-login");
