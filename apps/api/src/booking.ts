@@ -98,7 +98,8 @@ booking.post(
 				phone: z
 					.string()
 					.trim()
-					.regex(/^\+?[0-9 ()-]{7,20}$/),
+					.regex(/^\+?[0-9 ()-]{7,20}$/)
+					.refine((v) => v.replace(/\D/g, "").length >= 7),
 				topic: z
 					.string()
 					.transform((v) => v.replace(/\p{C}/gu, "").trim())

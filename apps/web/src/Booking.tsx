@@ -250,42 +250,34 @@ export default function Booking() {
 								</p>
 							)}
 							{shown && (
-								<div className="settings-group">
-									<fieldset className="book-day">
-										<legend>{t("Day", "اليوم")}</legend>
-										<div className="book-slots book-days-grid">
+								<div className="settings-group booking-details-group">
+									<label>
+										{t("Day", "اليوم")}
+										<select
+											value={shown}
+											onChange={(e) => {
+												choose(e.target.value);
+												pick("");
+											}}
+										>
 											{[...days.keys()].map((label) => (
-												<button
-													key={label}
-													type="button"
-													aria-pressed={label === shown}
-													onClick={() => {
-														choose(label);
-														pick("");
-													}}
-												>
-													{label}
-												</button>
+												<option key={label}>{label}</option>
 											))}
-										</div>
-									</fieldset>
-									<fieldset className="book-day">
-										<legend>
-											{t("Time", "الوقت")} · {d.zone}
-										</legend>
-										<div className="book-slots book-times-grid">
+										</select>
+									</label>
+									<label>
+										{t("Time", "الوقت")} · {d.zone}
+										<select value={start} onChange={(e) => pick(e.target.value)}>
+											<option value="" disabled>
+												{t("Choose a time", "اختر وقتًا")}
+											</option>
 											{days.get(shown)!.map((s) => (
-												<button
-													key={s}
-													type="button"
-													aria-pressed={s === start}
-													onClick={() => pick(s)}
-												>
+												<option key={s} value={s}>
 													{time(s)}
-												</button>
+												</option>
 											))}
-										</div>
-									</fieldset>
+										</select>
+									</label>
 								</div>
 							)}
 							{shown && (
@@ -333,14 +325,32 @@ export default function Booking() {
 												name="phone"
 												type="tel"
 												required
+												dir="ltr"
+												inputMode="tel"
+												maxLength={16}
 												aria-label={t("Phone number", "رقم الهاتف")}
-												pattern="\+?[0-9 ()\-]{6,20}"
+												aria-describedby="phone-hint"
+												pattern="\+?(?:[ \(\)\-]*[0-9]){6,}[ \(\)\-]*"
+												onChange={(e) => {
+													// Arabic digits become 0-9; letters and symbols never land
+													e.target.value = e.target.value
+														.replace(/[٠-٩۰-۹]/g, (c) =>
+															String(c.charCodeAt(0) & 15),
+														)
+														.replace(/[^0-9+ ()-]/g, "");
+												}}
 												autoComplete="tel-national"
 												placeholder={
 													dial === "+20" ? "10 1234 5678" : "50 123 4567"
 												}
 											/>
 										</div>
+										<small id="phone-hint" className="field-hint">
+											{t(
+												"Numbers only, at least 6 digits",
+												"أرقام فقط، ٦ أرقام على الأقل",
+											)}
+										</small>
 									</div>
 									<label>
 										{t("Topic", "موضوع الاجتماع")}
@@ -350,8 +360,8 @@ export default function Booking() {
 											minLength={2}
 											maxLength={120}
 											placeholder={t(
-												"e.g. Partnership, project update, consultation",
-												"مثال: شراكة، متابعة مشروع، استشارة",
+												"e.g. Partnership",
+												"مثال: شراكة",
 											)}
 										/>
 									</label>

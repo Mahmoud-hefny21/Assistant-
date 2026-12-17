@@ -562,10 +562,19 @@ test("a visitor books through the owner's QR link and the admin sees the QR", as
 		await expect(
 			page.getByRole("heading", { name: /Book with/ }),
 		).toBeVisible();
-		await page.locator(".book-day").nth(1).locator("button").first().click();
+		await page.getByLabel(/^Time/).selectOption({ index: 1 });
 		await page.getByLabel("Full name").fill("Fixture Visitor");
 		await page.getByLabel("Country code").selectOption("+971");
-		await page.getByLabel("Phone number").fill("50 123 4567");
+		const phone = page.getByLabel("Phone number");
+		await phone.pressSequentially("ab12");
+		await expect(phone).toHaveValue("12");
+		await phone.blur();
+		await page.screenshot({
+			path: "test-results/booking-invalid.png",
+			fullPage: true,
+		});
+		await phone.fill("٥٠ 123 4567");
+		await expect(phone).toHaveValue("50 123 4567");
 		await page.getByLabel("Topic").fill("Partnership");
 		await page.getByLabel("Booking details").fill("Discuss Q3 partnership");
 		await page.screenshot({
