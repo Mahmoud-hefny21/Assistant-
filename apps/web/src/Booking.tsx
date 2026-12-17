@@ -275,7 +275,10 @@ export default function Booking() {
 									</label>
 									<label>
 										{t("Time", "الوقت")} · {d.zone}
-										<select value={start} onChange={(e) => pick(e.target.value)}>
+										<select
+											value={start}
+											onChange={(e) => pick(e.target.value)}
+										>
 											<option value="" disabled>
 												{t("Choose a time", "اختر وقتًا")}
 											</option>
@@ -368,10 +371,7 @@ export default function Booking() {
 											required
 											minLength={2}
 											maxLength={120}
-											placeholder={t(
-												"e.g. Partnership",
-												"مثال: شراكة",
-											)}
+											placeholder={t("e.g. Partnership", "مثال: شراكة")}
 										/>
 									</label>
 									<label>

@@ -31,7 +31,7 @@ import {
 	ShieldCheck,
 	Sparkles,
 } from "lucide-react";
-import { request, type Me, type T } from "./client";
+import { here, request, type Me, type T } from "./client";
 import type { Entry, Kind } from "../../../packages/shared/records";
 type Props = { me: Me; t: T; path: string; refresh: () => void };
 export default function Records(props: Props) {
@@ -144,7 +144,9 @@ export default function Records(props: Props) {
 					<div className="page-summary-item">
 						<strong>
 							<CheckCircle2 className="sum-emerald" />
-							{unread ? t("Attention", "تحتاج مراجعة") : t("Caught up", "مكتمل")}
+							{unread
+								? t("Attention", "تحتاج مراجعة")
+								: t("Caught up", "مكتمل")}
 						</strong>
 						<span>{t("Status", "الحالة")}</span>
 					</div>
@@ -208,8 +210,9 @@ export default function Records(props: Props) {
 		);
 	}
 	if (page === "trash") return <Trash t={t} refresh={refresh} />;
-	if (page === "report") return <Reports t={t} zone={me.timezone} />;
-	if (page === "event") return <Agenda t={t} zone={me.timezone} />;
+	if (page === "report") return <Reports t={t} zone={here} />;
+	if (page === "event")
+		return <Agenda t={t} zone={here} company={me.timezone} />;
 	if (page === "view")
 		return item.isPending ? (
 			loading
@@ -365,7 +368,7 @@ export default function Records(props: Props) {
 				)}
 				{page === "assistant" && (
 					<>
-						<Chat t={t} zone={me.timezone} uid={me.id} />
+						<Chat t={t} zone={here} uid={me.id} />
 						{me.role === "admin" && (
 							<section className="brief assistant-gemini">
 								<div className="assistant-gemini-head">
@@ -495,7 +498,7 @@ export default function Records(props: Props) {
 											{r.start && (
 												<span>
 													{new Date(r.start).toLocaleString(t("en", "ar"), {
-														timeZone: me.timezone,
+														timeZone: here,
 													})}
 												</span>
 											)}
@@ -572,18 +575,22 @@ function Editor({
 						{r.end && new Date(r.end).toLocaleString()}
 					</p>
 				)}
-				{r && kind === "proposal" && <Review r={r} t={t} refresh={refresh} />}
-				{r && kind === "proposal" && ["approved", "rejected"].includes(r.state) && (
-					<button
-						type="button"
-						className="btn-danger"
-						onClick={async () => {
-							if (await purge(r.id, t, refresh)) location.hash = "proposal";
-						}}
-					>
-						{t("Delete forever", "حذف نهائي")}
-					</button>
+				{r && kind === "proposal" && (
+					<Review r={r} t={t} refresh={refresh} zone={me.timezone} />
 				)}
+				{r &&
+					kind === "proposal" &&
+					["approved", "rejected"].includes(r.state) && (
+						<button
+							type="button"
+							className="btn-danger"
+							onClick={async () => {
+								if (await purge(r.id, t, refresh)) location.hash = "proposal";
+							}}
+						>
+							{t("Delete forever", "حذف نهائي")}
+						</button>
+					)}
 				{!readOnly && kind === "message" && r && <Related r={r} t={t} />}
 				{me.role === "admin" && kind === "message" && r?.scope === "shared" && (
 					<Analyze t={t} id={r.id} />
@@ -592,11 +599,11 @@ function Editor({
 					<p>
 						{String(r.meta.channel || r.meta.sender || "")} ·{" "}
 						{new Date(r.sourceAt).toLocaleString(t("en", "ar"), {
-							timeZone: me.timezone,
+							timeZone: here,
 						})}
 					</p>
 				)}
-				<p className="original">{r?.body}</p>
+				{kind !== "proposal" && <p className="original">{r?.body}</p>}
 				{r?.meta.original && (
 					<details>
 						<summary>{t("Original", "الأصل")}</summary>

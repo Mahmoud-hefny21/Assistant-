@@ -15,6 +15,20 @@ export type Me = {
 	timezone: string;
 	people: { id: string; name: string; role: string }[];
 };
+// Times show in the viewer's own zone (admin and owner may sit in different countries).
+// The company zone (me.timezone) only defines all-day events, booking hours and Claude's default.
+export const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// The same moment on the company's clock, or "" when it reads the same here.
+export function there(iso: string, company: string, lang: string) {
+	const read = (timeZone: string, options: Intl.DateTimeFormatOptions) =>
+		new Date(iso).toLocaleString(lang, { timeZone, ...options });
+	const clock = { hour: "numeric", minute: "2-digit" } as const;
+	const sameDay =
+		read(here, { day: "numeric" }) === read(company, { day: "numeric" });
+	if (sameDay && read(here, clock) === read(company, clock)) return "";
+	const city = company.split("/").pop()!.replaceAll("_", " ");
+	return `${city} ${read(company, sameDay ? clock : { weekday: "short", ...clock })}`;
+}
 export type T = (en: string, ar: string) => string;
 // A tab opened before a deploy runs old code: reload it, at most once a minute so a real fault can't loop.
 export function outdated() {

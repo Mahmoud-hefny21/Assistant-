@@ -7,8 +7,7 @@ import { request, type T } from "./client";
 export function ClaudeLink({ t }: { t: T }) {
 	const link = useQuery({
 		queryKey: ["claude-link"],
-		queryFn: () =>
-			request<{ on: boolean; seen: string | null }>("claude-link"),
+		queryFn: () => request<{ on: boolean; seen: string | null }>("claude-link"),
 		// keep checking until Claude makes its first call
 		refetchInterval: (q) =>
 			q.state.data?.on && !q.state.data.seen ? 5000 : false,
@@ -73,7 +72,9 @@ export function ClaudeLink({ t }: { t: T }) {
 						>
 							{copied ? <Check /> : <Copy />}
 							<span>
-								{copied ? t("Copied", "تم النسخ") : t("Copy link", "نسخ الرابط")}
+								{copied
+									? t("Copied", "تم النسخ")
+									: t("Copy link", "نسخ الرابط")}
 							</span>
 						</button>
 					</div>

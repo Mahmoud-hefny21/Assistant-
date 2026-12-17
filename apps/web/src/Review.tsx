@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { EditStatus, notify } from "./Feedback";
-import { request, type T } from "./client";
+import { here, request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -167,10 +167,12 @@ export function Review({
 	t,
 	r,
 	refresh,
+	zone,
 }: {
 	t: T;
 	r: Entry;
 	refresh: () => void;
+	zone: string;
 }) {
 	const [msg, set] = useState("");
 	const [title, rename] = useState(r.title);
@@ -230,14 +232,70 @@ export function Review({
 			);
 		}
 	}
+	const names: Record<string, string> = {
+		pending: t("Waiting for you", "بانتظارك"),
+		snoozed: t("Snoozed", "مؤجل"),
+		approved: t("Approved", "معتمد"),
+		rejected: t("Rejected", "مرفوض"),
+		event: t("Meeting", "اجتماع"),
+		task: t("Task", "مهمة"),
+		draft: t("Reply draft", "مسودة رد"),
+		briefing: t("Briefing", "موجز"),
+		fact: t("Fact", "معلومة"),
+		note: t("Note", "ملاحظة"),
+		high: t("High confidence", "ثقة عالية"),
+		medium: t("Medium confidence", "ثقة متوسطة"),
+		low: t("Low confidence", "ثقة ضعيفة"),
+	};
+	const day = (s: string) =>
+		new Date(s).toLocaleDateString(t("en", "ar"), {
+			weekday: "long",
+			day: "numeric",
+			month: "long",
+			year: "numeric",
+		});
+	const time = (s: string) =>
+		new Date(s).toLocaleTimeString(t("en", "ar"), {
+			hour: "numeric",
+			minute: "2-digit",
+		});
 	return (
-		<div>
-			<p>
-				{r.state} · {r.meta.type} · {r.meta.confidence} · {r.meta.change}
+		<div className="review-detail">
+			<p className="record-meta">
+				{[r.state, String(r.meta.type), String(r.meta.confidence)].map(
+					(k) =>
+						names[k] && (
+							<span className="meta-pill" key={k}>
+								{names[k]}
+							</span>
+						),
+				)}
 			</p>
-			<h2>{t("Source evidence", "الدليل من المصدر")}</h2>
-			<blockquote>{r.meta.evidence}</blockquote>
-			{r.meta.summary && <p>{r.meta.summary}</p>}
+			{r.start && (
+				<>
+					<h2>{t("When", "الموعد")}</h2>
+					<p>
+						<strong>{day(r.start)}</strong>
+						<br />
+						{time(r.start)}
+						{r.end &&
+							` – ${day(r.end) === day(r.start) ? "" : day(r.end) + " "}${time(r.end)}`}
+						<br />
+						<small className="page-note">{here}</small>
+					</p>
+					{zone !== here && (
+						<p className="page-note">
+							{zone}:{" "}
+							{new Date(r.start).toLocaleString(t("en", "ar"), {
+								timeZone: zone,
+								weekday: "short",
+								hour: "numeric",
+								minute: "2-digit",
+							})}
+						</p>
+					)}
+				</>
+			)}
 			{Array.isArray(r.meta.uncertainties) &&
 				r.meta.uncertainties.length > 0 && (
 					<p className="due-late">
@@ -245,22 +303,10 @@ export function Review({
 						{r.meta.uncertainties.join(" · ")}
 					</p>
 				)}
-			{(title !== r.title || body !== r.body) && (
-				<details>
-					<summary>
-						{t("Compare original proposal", "مقارنة بالمقترح الأصلي")}
-					</summary>
-					<strong>{r.title}</strong>
-					<p>{r.body}</p>
-				</details>
-			)}
-			<p>
-				{r.start} {r.end}
-			</p>
-			{["pending", "snoozed"].includes(r.state) && (
+			{["pending", "snoozed"].includes(r.state) ? (
 				<>
 					<label>
-						{t("Proposal", "اقتراح")}
+						{t("Title", "العنوان")}
 						<input value={title} onChange={(e) => rename(e.target.value)} />
 					</label>
 					<label>
@@ -268,18 +314,41 @@ export function Review({
 						<textarea value={body} onChange={(e) => edit(e.target.value)} />
 					</label>
 					<EditStatus t={t} dirty={body !== r.body || title !== r.title} />
-					<div className="tabs">
-						{[
-							["approved", t("Approve", "اعتماد")],
-							["rejected", t("Reject", "رفض")],
-							["snoozed", t("Snooze", "تأجيل")],
-						].map(([key, name]) => (
-							<button type="button" key={key} onClick={() => decide(key)}>
-								{name}
-							</button>
-						))}
-					</div>
+					{(title !== r.title || body !== r.body) && (
+						<details>
+							<summary>
+								{t("Compare original proposal", "مقارنة بالمقترح الأصلي")}
+							</summary>
+							<strong>{r.title}</strong>
+							<p>{r.body}</p>
+						</details>
+					)}
 				</>
+			) : (
+				<p className="original">{r.body}</p>
+			)}
+			<h2>{t("Source evidence", "الدليل من المصدر")}</h2>
+			<blockquote>{r.meta.evidence}</blockquote>
+			{r.meta.summary && <p className="page-note">{r.meta.summary}</p>}
+			{["pending", "snoozed"].includes(r.state) && (
+				<div className="row">
+					{(
+						[
+							["approved", t("Approve", "اعتماد"), "primary"],
+							["snoozed", t("Snooze", "تأجيل"), "btn-secondary"],
+							["rejected", t("Reject", "رفض"), "btn-danger"],
+						] as const
+					).map(([key, name, style]) => (
+						<button
+							type="button"
+							className={style}
+							key={key}
+							onClick={() => decide(key)}
+						>
+							{name}
+						</button>
+					))}
+				</div>
 			)}
 			<p role="alert">{msg}</p>
 		</div>

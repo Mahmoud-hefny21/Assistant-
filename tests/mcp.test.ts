@@ -104,6 +104,16 @@ test("Claude connector: secret link, no private/confidential reads, proposals on
 		expect(
 			(await call("propose", meeting)).body.result.content[0].text,
 		).toMatch("Already");
+		// a time stated in Cairo is read as Cairo, whatever the company zone is
+		await call("propose", {
+			...meeting,
+			title: `Cairo ${tag}`,
+			zone: "Africa/Cairo",
+		});
+		const cairo = await db.item.findFirstOrThrow({
+			where: { title: `Cairo ${tag}` },
+		});
+		expect(cairo.start?.toISOString()).toBe("2026-12-20T08:00:00.000Z");
 		const bad = await call("propose", { ...meeting, end: undefined });
 		expect(bad.body.result.isError).toBe(true);
 		const row = await db.item.findFirstOrThrow({

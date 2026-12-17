@@ -1,12 +1,20 @@
 import { stateLabel } from "./state";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { request, type T } from "./client";
+import { there, request, type T } from "./client";
 import type { Entry } from "../../../packages/shared/records";
 import { CalendarDays, ChevronRight, Clock, Globe, Plus } from "lucide-react";
 import { midnight, wholeDays } from "../../../packages/shared/day";
 import { Skeleton } from "./Feedback";
-export function Agenda({ t, zone }: { t: T; zone: string }) {
+export function Agenda({
+	t,
+	zone,
+	company,
+}: {
+	t: T;
+	zone: string;
+	company: string;
+}) {
 	const day = (s: Date) =>
 		new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(s);
 	const [date, set] = useState(day(new Date()));
@@ -42,12 +50,15 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 			hour: "numeric",
 			minute: "2-digit",
 		});
-	const clock = (s: string) =>
-		new Date(s).toLocaleTimeString(t("en", "ar"), {
+	const clock = (s: string) => {
+		const mine = new Date(s).toLocaleTimeString(t("en", "ar"), {
 			timeZone: zone,
 			hour: "numeric",
 			minute: "2-digit",
 		});
+		const other = there(s, company, t("en", "ar"));
+		return other ? `${mine} (${other})` : mine;
+	};
 	const today = day(new Date());
 	function move(n: number) {
 		const d = new Date(start);
@@ -63,7 +74,7 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 		...(result.data?.busy || []),
 	].sort((a, b) => String(a.start).localeCompare(String(b.start)));
 	const when = (from: string, to: string) =>
-		wholeDays(from, to, zone)
+		wholeDays(from, to, company)
 			? t("All day", "طوال اليوم")
 			: clock(from) +
 				" – " +
@@ -71,7 +82,12 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 	// shortcut: an event lists under its start day only, spread multi-day events if that matters
 	const byDay = new Map<string, typeof rows>();
 	for (const r of rows) {
-		const key = day(new Date(r.start!));
+		// all-day events keep their company-zone date on every device
+		const key = wholeDays(r.start!, r.end || "", company)
+			? new Intl.DateTimeFormat("sv-SE", { timeZone: company }).format(
+					new Date(r.start!),
+				)
+			: day(new Date(r.start!));
 		byDay.set(key, [...(byDay.get(key) || []), r]);
 	}
 	// the week view shows all seven days, empty ones too

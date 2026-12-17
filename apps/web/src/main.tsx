@@ -41,7 +41,7 @@ import {
 	Send,
 	TriangleAlert,
 } from "lucide-react";
-import { outdated, request, type Me, type T } from "./client";
+import { outdated, here, there, request, type Me, type T } from "./client";
 import { type Entry, kinds } from "../../../packages/shared/records";
 // Every page the app has; a typed address outside this list, or above the user's role, goes home.
 const pages = [
@@ -415,6 +415,7 @@ function App() {
 								{me.company || t("Executive Assistant", "المساعد التنفيذي")}
 							</strong>
 						</a>
+						{admin && <UaeClock t={t} />}
 						{toggle}
 						<a
 							href="#search"
@@ -447,7 +448,7 @@ function App() {
 					{(path === "home" || preview) && (
 						<div className="greeting">
 							<h1>
-								{greet(me.timezone, t)}{" "}
+								{greet(here, t)}{" "}
 								{preview
 									? profile?.name || t("Owner", "صاحبة الشركة")
 									: me.name}
@@ -482,7 +483,12 @@ function App() {
 										<a href="#home">{t("Back to admin", "العودة للإدارة")}</a>
 									</div>
 								</section>
-								<Dashboard t={t} admin={false} zone={me.timezone} />
+								<Dashboard
+									t={t}
+									admin={false}
+									zone={here}
+									company={me.timezone}
+								/>
 							</>
 						) : path === "home" ? (
 							<Home t={t} me={me} />
@@ -658,12 +664,26 @@ function greet(zone: string, t: T) {
 			? t("Good afternoon,", "مساء الخير،")
 			: t("Good evening,", "مساء الخير،");
 }
-function useMinute() {
+// the admin works from another country than the owner: the owner's clock stays in sight
+function UaeClock({ t }: { t: T }) {
+	const now = useMinute(1000);
+	return (
+		<span className="uae-clock">
+			<small>{t("UAE", "الإمارات")}</small>
+			{new Date(now).toLocaleTimeString(t("en", "ar"), {
+				timeZone: "Asia/Dubai",
+				hour: "numeric",
+				minute: "2-digit",
+			})}
+		</span>
+	);
+}
+function useMinute(every = 60000) {
 	const [now, tick] = useState(Date.now());
 	useEffect(() => {
-		const timer = setInterval(() => tick(Date.now()), 60000);
+		const timer = setInterval(() => tick(Date.now()), every);
 		return () => clearInterval(timer);
-	}, []);
+	}, [every]);
 	return now;
 }
 type HomeData = {
@@ -682,7 +702,7 @@ type HomeData = {
 	alerts: number;
 };
 function Home({ me, t }: { me: Me; t: T }) {
-	const zone = me.timezone;
+	const zone = here;
 	const now = new Date();
 	const date = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(now);
 	const tomorrow = new Date(Date.parse(date) + 86400000)
@@ -711,17 +731,35 @@ function Home({ me, t }: { me: Me; t: T }) {
 				)}
 			</section>
 		);
-	return <Dashboard t={t} admin={me.role === "admin"} zone={zone} data={d} />;
+	// an all-day event belongs to its company-zone dates, not to this device's clock
+	const on = (ms: number) =>
+		new Intl.DateTimeFormat("sv-SE", { timeZone: me.timezone }).format(ms);
+	const agenda = d.agenda.filter(
+		(r) =>
+			!wholeDays(r.start || "", r.end || "", me.timezone) ||
+			(on(Date.parse(r.start!)) <= date && on(Date.parse(r.end!) - 1) >= date),
+	);
+	return (
+		<Dashboard
+			t={t}
+			admin={me.role === "admin"}
+			zone={zone}
+			company={me.timezone}
+			data={{ ...d, agenda }}
+		/>
+	);
 }
 function Dashboard({
 	t,
 	admin,
 	zone,
+	company,
 	data,
 }: {
 	t: T;
 	admin: boolean;
 	zone: string;
+	company: string;
 	data?: HomeData;
 }) {
 	const d: HomeData = data ?? {
@@ -735,12 +773,15 @@ function Dashboard({
 		brief: null,
 		alerts: 0,
 	};
-	const time = (s: string) =>
-		new Date(s).toLocaleTimeString(t("en", "ar"), {
+	const time = (s: string) => {
+		const mine = new Date(s).toLocaleTimeString(t("en", "ar"), {
 			timeZone: zone,
 			hour: "numeric",
 			minute: "2-digit",
 		});
+		const other = there(s, company, t("en", "ar"));
+		return other ? `${mine} (${other})` : mine;
+	};
 	const summary = [
 		["event", t("Meetings", "اجتماعات"), CalendarDays, d.meetings],
 		["task", t("Tasks", "المهام"), CheckCircle2, d.upcoming],
@@ -769,7 +810,9 @@ function Dashboard({
 	// all-day events are neither the next meeting nor a clash
 	const events = d.agenda.filter(
 		(r) =>
-			r.kind === "event" && r.start && !wholeDays(r.start, r.end || "", zone),
+			r.kind === "event" &&
+			r.start &&
+			!wholeDays(r.start, r.end || "", company),
 	);
 	const next = events.find((r) => Date.parse(r.end || r.start || "") > now);
 	const minutes = next?.start

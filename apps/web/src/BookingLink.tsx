@@ -121,7 +121,9 @@ export function BookingLink({ t }: { t: T }) {
 							>
 								{copied ? <Check /> : <Copy />}
 								<span>
-									{copied ? t("Copied", "تم النسخ") : t("Copy link", "نسخ الرابط")}
+									{copied
+										? t("Copied", "تم النسخ")
+										: t("Copy link", "نسخ الرابط")}
 								</span>
 							</button>
 						</div>

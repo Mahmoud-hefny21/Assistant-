@@ -3138,3 +3138,23 @@ summary {
 		flex: 1;
 	}
 }
+.review-detail {
+	display: grid;
+	gap: 12px;
+}
+.review-detail :is(p, h2, blockquote) {
+	margin: 0;
+}
+.uae-clock {
+	display: grid;
+	justify-items: center;
+	line-height: 1.2;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	color: #f8fafc;
+}
+.uae-clock small {
+	font-size: 10px;
+	color: #efc588;
+}

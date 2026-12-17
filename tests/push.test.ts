@@ -29,7 +29,9 @@ test("push fails closed, transport receives only generic copy", async () => {
 		vi.stubEnv("BASE_URL", "https://assistant.example");
 		await notify([randomUUID()], randomUUID());
 		const hosted = JSON.parse(String(fetcher.mock.calls[1][1].body));
-		expect(hosted.chrome_web_icon).toBe("https://assistant.example/onesignal-icon.png");
+		expect(hosted.chrome_web_icon).toBe(
+			"https://assistant.example/onesignal-icon.png",
+		);
 		expect(hosted.firefox_icon).toBe(hosted.chrome_web_icon);
 	} finally {
 		vi.unstubAllGlobals();

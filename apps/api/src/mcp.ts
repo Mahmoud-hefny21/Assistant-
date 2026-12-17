@@ -90,6 +90,13 @@ export function server(admin: User) {
 				body: z.string().max(2000),
 				start: local.optional(),
 				end: local.optional(),
+				zone: z
+					.string()
+					.refine((s) => Intl.supportedValuesOf("timeZone").includes(s))
+					.optional()
+					.describe(
+						"IANA zone that start and end are written in, e.g. Africa/Cairo or Asia/Dubai. Set it to where the person who stated the time is (the admin and owner may be in different countries). Defaults to the company zone.",
+					),
 				priority: z.number().int().min(0).max(3).default(1),
 				evidence: z
 					.string()
@@ -105,7 +112,7 @@ export function server(admin: User) {
 			},
 		},
 		async (p) => {
-			const zone = await timezone();
+			const zone = p.zone ?? (await timezone());
 			const start = p.start ? zoned(p.start, zone) : null;
 			const end = p.end ? zoned(p.end, zone) : null;
 			if (p.type === "event" && !(start && end && start < end))

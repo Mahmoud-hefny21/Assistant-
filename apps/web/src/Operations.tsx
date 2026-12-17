@@ -7,7 +7,7 @@ import {
 	RefreshCw,
 	TriangleAlert,
 } from "lucide-react";
-import { request, type T, type Me } from "./client";
+import { here, request, type T, type Me } from "./client";
 import { Skeleton, notify } from "./Feedback";
 import { Analyze } from "./Review";
 type Link = { id: string; title: string };
@@ -75,7 +75,7 @@ export default function Operations({
 		new Date(s).toLocaleString(t("en", "ar"), {
 			dateStyle: "medium",
 			timeStyle: "short",
-			timeZone: me.timezone,
+			timeZone: here,
 		});
 	const owner = me.people.find((p) => p.role === "owner");
 	async function run(path: string, body: unknown, prompt: string) {
@@ -179,7 +179,7 @@ export default function Operations({
 						<h1>{t("Operations", "مركز الإدارة")}</h1>
 						<p>
 							{t("Last checked", "آخر فحص")} ·{" "}
-							{stamp(new Date(q.dataUpdatedAt).toISOString())} · {me.timezone}
+							{stamp(new Date(q.dataUpdatedAt).toISOString())} · {here}
 						</p>
 					</div>
 				</div>

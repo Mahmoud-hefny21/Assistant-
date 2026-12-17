@@ -56,11 +56,7 @@ recovery.delete("/trash/:id", async (req, res) => {
 			},
 		});
 		ensure(row, 404, "missing");
-		ensure(
-			!(await tx.item.count({ where: { parentId: id } })),
-			409,
-			"linked",
-		);
+		ensure(!(await tx.item.count({ where: { parentId: id } })), 409, "linked");
 		// a send attempt is history that must stay
 		ensure(
 			!(await tx.delivery.count({ where: { itemId: id } })),
