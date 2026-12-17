@@ -169,6 +169,15 @@ export function server(admin: User) {
 	return s;
 }
 
+// when Claude last called with the current link (to the nearest 5 minutes), or null if it never has
+async function seen(userId: string) {
+	const last = await db.audit.findFirst({
+		where: { userId, action: { in: ["claude_link", "claude_used"] } },
+		orderBy: { created: "desc" },
+	});
+	return last?.action === "claude_used" ? last.created : null;
+}
+
 const calls = rateLimit({
 	limit: 120,
 	windowMs: 60000,
@@ -182,6 +191,16 @@ mcp.post("/mcp/:token", calls, json({ limit: "64kb" }), async (req, res) => {
 		where: { mcp: hash(req.params.token) },
 	});
 	ensure(admin?.role === "admin", 404, "missing");
+	const last = await seen(admin.id);
+	if (!last || Date.now() - last.getTime() > 300000)
+		await db.audit.create({
+			data: {
+				userId: admin.id,
+				request: randomUUID(),
+				target: "company",
+				action: "claude_used",
+			},
+		});
 	// stateless: one server per request, nothing kept between calls (works on Vercel)
 	const s = server(admin);
 	const transport = new StreamableHTTPServerTransport({
@@ -199,10 +218,10 @@ mcp.all("/mcp/:token", (_req, res) => {
 	res.status(405).set("Allow", "POST").end();
 });
 
-mcp.get("/claude-link", guard, (_req, res) => {
+mcp.get("/claude-link", guard, async (_req, res) => {
 	const u = actor(res);
 	ensure(u.role === "admin");
-	res.json({ on: !!u.mcp });
+	res.json({ on: !!u.mcp, seen: u.mcp ? await seen(u.id) : null });
 });
 mcp.post("/claude-link", guard, json({ limit: "1kb" }), async (req, res) => {
 	const u = actor(res);

@@ -69,12 +69,24 @@ test("Claude connector: secret link, no private/confidential reads, proposals on
 		// wrong or missing link: nothing
 		expect((await call("search_items", {}, "0".repeat(64))).status).toBe(404);
 		expect((await fetch(base + token)).status).toBe(405);
+		// a wrong link or a GET never counts as a connection
+		expect(
+			await db.audit.count({
+				where: { userId: admin.id, action: "claude_used" },
+			}),
+		).toBe(0);
 		// reads: only Shared, never private, confidential or internal notes
 		const found = await call("search_items", { query: tag });
 		const titles = JSON.parse(found.body.result.content[0].text).map(
 			(r: { title: string }) => r.title,
 		);
 		expect(titles).toEqual([`shared ${tag}`]);
+		await call("search_items", { query: tag });
+		expect(
+			await db.audit.count({
+				where: { userId: admin.id, action: "claude_used" },
+			}),
+		).toBe(1);
 		// writes: a meeting in Cairo/Dubai local time lands in Review only, once
 		const meeting = {
 			type: "event",

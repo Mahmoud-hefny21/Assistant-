@@ -7,7 +7,11 @@ import { request, type T } from "./client";
 export function ClaudeLink({ t }: { t: T }) {
 	const link = useQuery({
 		queryKey: ["claude-link"],
-		queryFn: () => request<{ on: boolean }>("claude-link"),
+		queryFn: () =>
+			request<{ on: boolean; seen: string | null }>("claude-link"),
+		// keep checking until Claude makes its first call
+		refetchInterval: (q) =>
+			q.state.data?.on && !q.state.data.seen ? 5000 : false,
 	});
 	const [url, show] = useState("");
 	const [busy, wait] = useState(false);
@@ -74,6 +78,21 @@ export function ClaudeLink({ t }: { t: T }) {
 						</button>
 					</div>
 				</div>
+			) : null}
+			{link.data?.on ? (
+				<p className="page-note" role="status">
+					{link.data.seen ? (
+						<strong>
+							{t("Connected. Last used: ", "متصل. آخر استخدام: ")}
+							{new Date(link.data.seen).toLocaleString(t("en", "ar"))}
+						</strong>
+					) : (
+						t(
+							"Not connected yet. Ask Claude to search your records.",
+							"لم يتصل بعد. اطلب من Claude البحث في سجلاتك.",
+						)
+					)}
+				</p>
 			) : null}
 			{link.isPending ? null : !link.data?.on ? (
 				<div className="claude-actions">
