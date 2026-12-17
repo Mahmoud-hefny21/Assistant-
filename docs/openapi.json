@@ -516,17 +516,6 @@
       }
     },
     "/push": {
-      "get": {
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "default": {
-            "description": "Error"
-          }
-        }
-      },
       "post": {
         "parameters": [],
         "responses": {

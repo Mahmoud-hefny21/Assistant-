@@ -59,7 +59,7 @@ const pages = [
 	...kinds.filter((k) => k !== "proposal"),
 ];
 const adminPages = ["operations", "proposal", "owner-preview", "owner-setup"];
-export function allowed(path: string, admin: boolean) {
+function allowed(path: string, admin: boolean) {
 	const [page, id, parent, scope, ...rest] = path.split("/");
 	if (page === "view") return /^[0-9a-f-]{36}$/.test(id ?? "") && !parent;
 	if (page === "new")
