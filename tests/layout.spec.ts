@@ -425,6 +425,9 @@ test("review an internal briefing and show authorized decisions and replies", as
 	// the owner can chat locally but never start AI analysis
 	await expect(page.locator(".provider-panel")).toHaveCount(0);
 	await expect(page.locator(".chat")).toBeVisible();
+	// the owner connects their own accounts from Settings
+	await page.goto("/#settings");
+	await expect(page.locator(".connections-box")).toBeVisible();
 });
 test("week view shows seven days with an all-day event beside a meeting", async ({
 	page,

@@ -513,6 +513,24 @@ export function Settings({
 						</div>
 					)
 				)}
+
+				{/* the owner has no tabs, so their own accounts and notifications sit under the profile */}
+				{!isAdmin && (
+					<div className="settings-integrations">
+						<div className="settings-group">
+							<h3 className="settings-group-title">
+								{t("Connected accounts", "الحسابات المتصلة")}
+							</h3>
+							<Connections t={t} />
+						</div>
+						<div className="settings-group">
+							<h3 className="settings-group-title">
+								{t("Push notifications", "إشعارات الدفع")}
+							</h3>
+							<Push t={t} />
+						</div>
+					</div>
+				)}
 			</section>
 
 			{isAdmin && (
