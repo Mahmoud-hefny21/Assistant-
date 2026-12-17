@@ -428,6 +428,12 @@ test("review an internal briefing and show authorized decisions and replies", as
 	// the owner connects their own accounts from Settings
 	await page.goto("/#settings");
 	await expect(page.locator(".connections-box")).toBeVisible();
+	// coming back from a cancelled Google connection explains it once
+	await page.goto("/?google=cancelled#settings");
+	await expect(
+		page.getByText(/Google connection was cancelled|تم إلغاء الربط مع جوجل/),
+	).toBeVisible();
+	await expect(page).toHaveURL(/\/#settings$/);
 });
 test("week view shows seven days with an all-day event beside a meeting", async ({
 	page,
@@ -535,9 +541,11 @@ test("a visitor books through the owner's QR link and the admin sees the QR", as
 			page.getByRole("heading", { name: /Book with/ }),
 		).toBeVisible();
 		await page.locator(".book-day").nth(1).locator("button").first().click();
-		await page.getByLabel("Your name").fill("Fixture Visitor");
-		await page.getByLabel("Phone").fill("+971 50 123 4567");
-		await page.getByLabel("Reason (optional)").fill("Partnership");
+		await page.getByLabel("Full name").fill("Fixture Visitor");
+		await page.getByLabel("Country code").selectOption("+971");
+		await page.getByLabel("Phone number").fill("50 123 4567");
+		await page.getByLabel("Topic").fill("Partnership");
+		await page.getByLabel("Booking details").fill("Discuss Q3 partnership");
 		await page.screenshot({
 			path: "test-results/booking-visitor.png",
 			fullPage: true,

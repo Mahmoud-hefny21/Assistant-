@@ -1,7 +1,7 @@
 import { CalendarDays, Mail, Send } from "lucide-react";
 import { notify } from "./Feedback";
 import { Meta } from "./Meta";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type T, request } from "./client";
 type Account = {
@@ -12,18 +12,24 @@ type Account = {
 	automatic: boolean;
 	status: string;
 };
+// read once when the page returns from Google, so a remount can't lose or repeat the message
+let google = new URLSearchParams(location.search).get("google");
+if (google) history.replaceState(null, "", "/" + location.hash);
 export function Connections({ t }: { t: T }) {
-	const [msg, set] = useState(() => {
-		const google = new URLSearchParams(location.search).get("google");
-		if (!google) return "";
-		history.replaceState(null, "", "/" + location.hash);
-		return google === "cancelled"
-			? t("Google connection was cancelled.", "تم إلغاء الربط مع جوجل.")
-			: t(
-					"Google connection failed. Choose your own Google account and allow access.",
-					"فشل الربط مع جوجل. اختار حساب جوجل بتاعك واسمح بالوصول.",
-				);
-	});
+	const [msg, set] = useState("");
+	useEffect(() => {
+		if (!google) return;
+		notify(
+			google === "cancelled"
+				? t("Google connection was cancelled.", "تم إلغاء الربط مع جوجل.")
+				: t(
+						"Google connection failed. Choose your own Google account and allow access.",
+						"فشل الربط مع جوجل. اختار حساب جوجل بتاعك واسمح بالوصول.",
+					),
+			"error",
+		);
+		google = null;
+	}, [t]);
 	const [busy, wait] = useState(false);
 	const q = useQuery({
 		queryKey: ["google"],
