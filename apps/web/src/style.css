@@ -2606,3 +2606,42 @@ summary {
 	border-radius: 12px;
 	background: white;
 }
+.booking-copy-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	width: min(560px, 100%);
+}
+.booking-copy-row input {
+	flex: 1 1 220px;
+	margin-top: 0;
+	font-size: 14px;
+	background: var(--bg);
+}
+.booking-actions {
+	margin: 0;
+	justify-content: center;
+	gap: 10px;
+}
+/* one-tap notification prompt: floats above the bottom navigation so it never covers the dashboard */
+.push-banner {
+	position: fixed;
+	z-index: 30;
+	inset-inline: 12px;
+	inset-block-end: calc(82px + env(safe-area-inset-bottom));
+	max-width: 420px;
+	margin-inline: auto;
+	padding: 14px 16px;
+	border: 1px solid var(--line);
+	border-inline-start: 4px solid var(--blue);
+	box-shadow: 0 6px 24px rgb(15 23 42 / 16%);
+}
+.push-banner p {
+	margin: 0 0 10px;
+	color: var(--ink);
+}
+.push-banner .row {
+	display: flex;
+	gap: 8px;
+}

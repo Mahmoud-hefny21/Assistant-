@@ -88,7 +88,7 @@ export function PushBanner({ t }: { t: T }) {
 		hide(true);
 	};
 	return (
-		<section className="page-card booking-link" role="region">
+		<section className="page-card push-banner" role="region">
 			<p>
 				{t(
 					"Turn on notifications to hear about approvals and meetings right away.",
