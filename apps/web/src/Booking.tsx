@@ -236,8 +236,8 @@ export default function Booking() {
 								<h1>{t(`Book with ${d.name}`, `احجز موعدًا مع ${d.name}`)}</h1>
 								<p>
 									{t(
-										"Pick a free 30-minute slot and share your booking details. Confirmed after review.",
-										"اختر موعدًا متاحًا لمدة ٣٠ دقيقة وأدخل تفاصيل الحجز. يتم التأكيد بعد المراجعة.",
+										"30-minute meeting · confirmed after review",
+										"موعد ٣٠ دقيقة · يُؤكد بعد المراجعة",
 									)}
 								</p>
 							</div>
@@ -288,12 +288,14 @@ export default function Booking() {
 									</fieldset>
 								</div>
 							)}
-							{start && (
+							{shown && (
 								<div className="settings-group booking-details-group">
 									<div className="booking-picked-summary">
 										<Clock />
 										<span>
-											{day(start)} · {time(start)} · {t("30 min", "٣٠ دقيقة")}
+											{start
+												? `${day(start)} · ${time(start)} · ${t("30 min", "٣٠ دقيقة")}`
+												: t("Select a time above", "اختر وقتًا من الأعلى")}
 										</span>
 									</div>
 									<label>
@@ -360,16 +362,22 @@ export default function Booking() {
 											maxLength={500}
 											rows={3}
 											placeholder={t(
-												"Share agenda points, questions, or any helpful context…",
-												"اكتب النقاط المهمة أو الأسئلة أو أي تفاصيل إضافية…",
+												"Agenda points or notes…",
+												"نقاط الاجتماع أو ملاحظات…",
 											)}
 										/>
 									</label>
-									<button type="submit" className="primary" disabled={busy}>
-										{t(
-											`Request ${day(start)} · ${time(start)}`,
-											`اطلب ${day(start)} · ${time(start)}`,
-										)}
+									<button
+										type="submit"
+										className="primary"
+										disabled={busy || !start}
+									>
+										{start
+											? t(
+													`Request ${day(start)} · ${time(start)}`,
+													`اطلب ${day(start)} · ${time(start)}`,
+												)
+											: t("Choose a time to request", "اختر وقتًا لإرسال الطلب")}
 									</button>
 								</div>
 							)}

@@ -75,12 +75,7 @@ export function Trash({ t, refresh }: { t: T; refresh: () => void }) {
 					</span>
 					<div className="page-hero-copy">
 						<h1>{t("Trash", "المحذوفات")}</h1>
-						<p>
-							{t(
-								"Only your local records appear here. Restore items anytime.",
-								"تظهر هنا سجلاتك المحلية فقط. يمكنك استرجاعها في أي وقت.",
-							)}
-						</p>
+						<p>{t("Deleted items", "العناصر المحذوفة")}</p>
 					</div>
 				</div>
 			</div>

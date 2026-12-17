@@ -96,12 +96,7 @@ export function Agenda({ t, zone }: { t: T; zone: string }) {
 					</span>
 					<div className="page-hero-copy">
 						<h1>{t("Calendar", "التقويم")}</h1>
-						<p>
-							{t(
-								"Plan meetings, review your schedule, and track availability.",
-								"نظّم اجتماعاتك، راجع جدولك اليومي، وتابع أوقات التفرغ.",
-							)}
-						</p>
+						<p>{t("Your schedule", "جدولك اليومي")}</p>
 					</div>
 				</div>
 				<a href="#new/event" className="hero-cta">

@@ -122,12 +122,7 @@ export default function Records(props: Props) {
 						</span>
 						<div className="page-hero-copy">
 							<h1>{t("Notifications", "الإشعارات")}</h1>
-							<p>
-								{t(
-									"Stay on top of approvals, updates, and reminders.",
-									"تابع الموافقات والتحديثات والتذكيرات أولًا بأول.",
-								)}
-							</p>
+							<p>{t("Recent updates", "آخر التحديثات")}</p>
 						</div>
 					</div>
 				</div>
@@ -231,39 +226,18 @@ export default function Records(props: Props) {
 		: labels[kind];
 	const pageSubtitle =
 		page === "assistant"
-			? t(
-					"Run AI diagnostics and search your authorized workspace sources.",
-					"تشغيل تحليلات الذكاء الاصطناعي والبحث في مصادرك المصرح بها.",
-				)
+			? t("Workspace assistant", "مساعد مساحة العمل")
 			: page === "search"
-				? t(
-						"Search across your authorized records, tasks, and messages.",
-						"ابحث في السجلات والمهام والرسائل المصرح بها.",
-					)
+				? t("All records", "كل السجلات")
 				: kind === "task"
-					? t(
-							"Track priorities, deadlines, and assigned action items.",
-							"تابع الأولويات والمواعيد النهائية والمهام المسندة.",
-						)
+					? t("Priorities & deadlines", "الأولويات والمواعيد")
 					: kind === "request"
-						? t(
-								"Manage incoming requests, approvals, and follow-ups.",
-								"إدارة الطلبات الواردة والموافقات والمتابعات.",
-							)
+						? t("Incoming requests", "الطلبات الواردة")
 						: ["message", "draft"].includes(kind)
-							? t(
-									"Review executive messages, drafts, and WhatsApp imports.",
-									"راجع الرسائل والمسودات واستيراد محادثات واتساب.",
-								)
+							? t("Messages & drafts", "الرسائل والمسودات")
 							: kind === "proposal"
-								? t(
-										"Review AI-generated proposals before publishing.",
-										"راجع المقترحات المولّدة بالذكاء الاصطناعي قبل الاعتماد.",
-									)
-								: t(
-										"Organize contacts, companies, projects, documents, and memory.",
-										"نظّم جهات الاتصال والشركات والمشروعات والوثائق والذاكرة.",
-									);
+								? t("Pending approvals", "بانتظار المراجعة")
+								: t("Contacts, projects & docs", "جهات الاتصال والمشروعات");
 	const HeroIcon =
 		page === "assistant"
 			? Sparkles

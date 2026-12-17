@@ -47,12 +47,7 @@ export function BookingLink({ t }: { t: T }) {
 					</span>
 					<div className="page-hero-copy">
 						<h1>{t("Booking QR", "رمز الحجز QR")}</h1>
-						<p>
-							{t(
-								"Share your private booking QR or link. Requests wait here for approval and guests never see your calendar.",
-								"شارك رمز الحجز أو الرابط. تنتظر الطلبات موافقتك هنا ولا يرى الضيوف تقويمك أبدًا.",
-							)}
-						</p>
+						<p>{t("Share your booking link", "شارك رابط الحجز")}</p>
 					</div>
 				</div>
 				<a className="hero-cta" href="#settings">
@@ -89,12 +84,6 @@ export function BookingLink({ t }: { t: T }) {
 							<QrCode />
 						</span>
 						<h2>{t("Create your booking QR", "أنشئ رمز الحجز الخاص بك")}</h2>
-						<p>
-							{t(
-								"People pick a free 30-minute time (Sunday to Thursday, 9 to 5) and the request waits here for approval. They never see your calendar.",
-								"يختار الشخص وقتًا متاحًا لمدة ٣٠ دقيقة (من الأحد إلى الخميس، ٩ إلى ٥) وينتظر الطلب موافقتك هنا. لا يرى تقويمك أبدًا.",
-							)}
-						</p>
 						<button
 							type="button"
 							className="primary"

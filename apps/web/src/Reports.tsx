@@ -56,13 +56,7 @@ export function Reports({ t, zone }: { t: T; zone: string }) {
 					</span>
 					<div className="page-hero-copy">
 						<h1>{t("Executive report", "تقرير تنفيذي")}</h1>
-						<p>
-							{t(
-								"Live records and approved briefings",
-								"السجلات الحالية والموجزات المعتمدة",
-							)}{" "}
-							· {zone}
-						</p>
+						<p>{zone}</p>
 					</div>
 				</div>
 			</div>

@@ -170,14 +170,8 @@ export function Settings({
 						<h1>{t("Settings", "الإعدادات")}</h1>
 						<p>
 							{isAdmin
-								? t(
-										"Simple control center for your company, owner, and connected apps.",
-										"تحكم بسيط في الشركة والمالك والتطبيقات المتصلة من مكان واحد.",
-									)
-								: t(
-										"Your personal preferences and quick shortcuts.",
-										"تفضيلاتك الشخصية والاختصارات السريعة.",
-									)}
+								? t("Workspace & preferences", "مساحة العمل والتفضيلات")
+								: t("Your preferences", "تفضيلاتك")}
 						</p>
 					</div>
 				</div>
@@ -283,17 +277,6 @@ export function Settings({
 											t("Executive Assistant", "المساعد التنفيذي")
 										: own.name || me.name}
 								</strong>
-								<small>
-									{tab === "workspace"
-										? t(
-												"Tap the camera icon to update the company logo.",
-												"اضغط على أيقونة الكاميرا لتغيير شعار الشركة.",
-											)
-										: t(
-												"Tap the camera icon to update your profile photo.",
-												"اضغط على أيقونة الكاميرا لتغيير صورتك الشخصية.",
-											)}
-								</small>
 								{activePhoto && (
 									<button
 										type="button"
