@@ -2,7 +2,7 @@ import { Router, raw } from "express";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { db } from "./db.ts";
-import { ensure, actor } from "./auth.ts";
+import { ensure, actor, hash } from "./auth.ts";
 import { seal, unseal } from "./vault.ts";
 import { changes } from "./live.ts";
 import { normalize } from "../../../packages/shared/records.ts";
@@ -98,7 +98,11 @@ inbound.get("/meta/webhook", (req, res) => {
 	enabled();
 	ensure(
 		req.query["hub.mode"] === "subscribe" &&
-			req.query["hub.verify_token"] === process.env.META_VERIFY_TOKEN,
+			// hashing first makes the compare constant-time whatever the lengths
+			timingSafeEqual(
+				Buffer.from(hash(String(req.query["hub.verify_token"]))),
+				Buffer.from(hash(process.env.META_VERIFY_TOKEN!)),
+			),
 	);
 	res
 		.type("text/plain")

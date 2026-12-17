@@ -51,6 +51,13 @@ test("official webhook challenge, signature rejection and replay dedup", async (
 				)
 			).text(),
 		).toBe("ok");
+		expect(
+			(
+				await fetch(
+					url + "?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=ok",
+				)
+			).status,
+		).toBe(403);
 		const body = JSON.stringify({
 			object: "whatsapp_business_account",
 			entry: [

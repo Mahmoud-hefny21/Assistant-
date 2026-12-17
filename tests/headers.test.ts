@@ -42,6 +42,7 @@ test("the static site policy stays strict and allows notification icons", () => 
 		"default-src 'self'",
 		"form-action 'self'",
 		"frame-ancestors 'none'",
+		"script-src-attr 'none'",
 		"img-src 'self' data: https://img.os-content.com",
 	])
 		expect(csp).toContain(rule);
