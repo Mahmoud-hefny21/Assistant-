@@ -1,7 +1,10 @@
 import { test, expect, vi } from "vitest";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { app } from "../apps/api/src/app.ts";
+import { db } from "../apps/api/src/db.ts";
+import { hash } from "../apps/api/src/auth.ts";
 
 test("one address cannot flood sign-in, and large bodies are refused as such", async () => {
 	const server = app.listen(0, "127.0.0.1");
@@ -47,4 +50,50 @@ test("the static site policy stays strict and allows notification icons", () => 
 	])
 		expect(csp).toContain(rule);
 	expect(csp).not.toContain("unsafe-");
+});
+
+test("a cancelled Google connection returns to Connections, and /me carries push", async () => {
+	const server = app.listen(0, "127.0.0.1");
+	try {
+		await once(server, "listening");
+		const base =
+			"http://127.0.0.1:" +
+			(server.address() as { port: number }).port +
+			"/api/v1/";
+		const admin = await db.user.upsert({
+			where: { role: "admin" },
+			create: { role: "admin", name: "admin", email: "admin@example.test" },
+			update: {},
+		});
+		const key = randomUUID();
+		await db.session.create({
+			data: {
+				userId: admin.id,
+				hash: hash(key),
+				expires: new Date(Date.now() + 60000),
+			},
+		});
+		const cookie = "__Host-session=" + key;
+		const cancelled = await fetch(
+			base +
+				"google/callback?error=access_denied&state=00000000-0000-4000-8000-000000000000",
+			{ headers: { cookie }, redirect: "manual" },
+		);
+		expect(cancelled.status).toBe(303);
+		expect(cancelled.headers.get("location")).toBe(
+			"/?google=cancelled#connections",
+		);
+		const broken = await fetch(base + "google/callback?state=bad", {
+			headers: { cookie },
+			redirect: "manual",
+		});
+		expect(broken.headers.get("location")).toBe("/?google=failed#connections");
+		const me = await (await fetch(base + "me", { headers: { cookie } })).json();
+		expect(me.push).toBeNull();
+		expect((await fetch(base + "push", { headers: { cookie } })).status).toBe(
+			404,
+		);
+	} finally {
+		server.close();
+	}
 });

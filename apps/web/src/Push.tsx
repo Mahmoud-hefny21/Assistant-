@@ -2,7 +2,7 @@ import { Bell, X } from "lucide-react";
 import { notify } from "./Feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { type T, request } from "./client";
+import { type Me, type T, request } from "./client";
 type SDK = {
 	init: (o: object) => Promise<void>;
 	Notifications: { requestPermission: () => Promise<void> };
@@ -66,14 +66,16 @@ async function act(appId: string, action: string, t: T) {
 		notify(t("Request completed", "تم تنفيذ الطلب"));
 		return t("Request completed", "تم تنفيذ الطلب");
 	} catch {
-		return fail(t("Could not update push notifications", "تعذر تحديث الإشعارات"));
+		return fail(
+			t("Could not update push notifications", "تعذر تحديث الإشعارات"),
+		);
 	}
 }
-const usePush = () =>
-	useQuery({
-		queryKey: ["push"],
-		queryFn: () => request<{ appId: string | null }>("push"),
-	});
+// the app id comes with the signed-in user, which the page has already loaded
+const usePush = () => {
+	const q = useQuery({ queryKey: ["me"], queryFn: () => request<Me>("me") });
+	return { ...q, data: q.data && { appId: q.data.push } };
+};
 // Shown once per device on opening the site: browsers only ask for permission after a tap, so this is one tap.
 export function PushBanner({ t }: { t: T }) {
 	const appId = usePush().data?.appId;
@@ -146,7 +148,8 @@ export function Push({ t }: { t: T }) {
 					: t("Not configured", "غير مهيأ")}
 			</p>
 		);
-	const run = async (action: string) => set(await act(String(appId), action, t));
+	const run = async (action: string) =>
+		set(await act(String(appId), action, t));
 	return (
 		<div>
 			<div className="tabs">

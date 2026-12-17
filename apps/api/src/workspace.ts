@@ -20,6 +20,8 @@ workspace.get("/me", async (_req, res) => {
 		profile: { ...initial.owner, ...(u.profile as object), name: u.name },
 		people,
 		poll: !!process.env.VERCEL,
+		// sent here so the page needs no separate /push request on every load and poll
+		push: pushApp(),
 		company: config.company,
 		logo: config.logo,
 		timezone: config.timezone,
@@ -122,7 +124,7 @@ import { google } from "./google.ts";
 import { ai } from "./ai.ts";
 import { documents } from "./documents.ts";
 import { outbound } from "./send.ts";
-import { push } from "./push.ts";
+import { push, pushApp } from "./push.ts";
 import { meta } from "./meta.ts";
 import { chat } from "./import.ts";
 import { operations } from "./operations.ts";

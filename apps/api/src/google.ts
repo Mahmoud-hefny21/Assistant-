@@ -78,14 +78,23 @@ google.post("/google/connect", async (req, res) => {
 	});
 });
 google.get("/google/callback", async (req, res) => {
-	const user = actor(res);
-	const state = z.uuid().parse(req.query.state);
+	try {
+		await connect(req.query, actor(res));
+		res.redirect(303, "/#connections");
+	} catch (error) {
+		console.warn("google connect", (error as Error).message);
+		const reason = req.query.error === "access_denied" ? "cancelled" : "failed";
+		res.redirect(303, "/?google=" + reason + "#connections");
+	}
+});
+async function connect(query: Record<string, unknown>, user: User) {
+	const state = z.uuid().parse(query.state);
 	const [flow] = await db.$queryRaw<
 		{ kind: keyof typeof scopes; nonce: string }[]
 	>`DELETE FROM "Challenge" WHERE "key"=${hash(state)} AND binding=${user.id} AND expires>${new Date()} AND kind IN ('gmail','calendar','send') RETURNING kind,nonce`;
 	ensure(flow);
 	const client = oauth();
-	const { tokens } = await client.getToken(z.string().parse(req.query.code));
+	const { tokens } = await client.getToken(z.string().parse(query.code));
 	ensure(
 		tokens.id_token &&
 			tokens.refresh_token &&
@@ -117,8 +126,7 @@ google.get("/google/callback", async (req, res) => {
 		create: { ...identity, secret, status: "authorized" },
 		update: { secret, automatic: false, status: "authorized" },
 	});
-	res.redirect("/#connections");
-});
+}
 export function messageText(part: MailPart): string {
 	return [
 		part.mimeType === "text/plain" && part.body?.data

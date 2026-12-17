@@ -9,6 +9,7 @@ export type Me = {
 	geminiPrivacyApproved?: boolean;
 	version: number;
 	poll?: boolean;
+	push: string | null;
 	company: string;
 	logo: string;
 	timezone: string;

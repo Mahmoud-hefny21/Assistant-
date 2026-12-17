@@ -28,9 +28,10 @@ documents.get("/files/:id", async (req, res) => {
 });
 documents.get("/files/:id/:revision", async (req, res) => {
 	const item = await authorize(req.params.id, actor(res));
-	const revision = await db.revision.findFirstOrThrow({
+	const revision = await db.revision.findFirst({
 		where: { id: z.uuid().parse(req.params.revision), itemId: item.id },
 	});
+	ensure(revision, 404, "missing");
 	const payload = await db.payload.findUnique({ where: { sha: revision.sha } });
 	if (!payload && process.env.VERCEL)
 		ensure(false, 503, "file_migration_required");

@@ -10,9 +10,8 @@ const configured = () =>
 		process.env.ONESIGNAL_API_KEY &&
 		process.env.PUSH_APPROVED === "yes"
 	);
-push.get("/push", (_req, res) =>
-	res.json({ appId: configured() ? process.env.ONESIGNAL_APP_ID : null }),
-);
+export const pushApp = () =>
+	configured() ? (process.env.ONESIGNAL_APP_ID as string) : null;
 push.post("/push", async (req, res) => {
 	const user = actor(res);
 	ensure(configured(), 503, "configuration");

@@ -13,7 +13,17 @@ type Account = {
 	status: string;
 };
 export function Connections({ t }: { t: T }) {
-	const [msg, set] = useState("");
+	const [msg, set] = useState(() => {
+		const google = new URLSearchParams(location.search).get("google");
+		if (!google) return "";
+		history.replaceState(null, "", "/" + location.hash);
+		return google === "cancelled"
+			? t("Google connection was cancelled.", "تم إلغاء الربط مع جوجل.")
+			: t(
+					"Google connection failed. Choose your own Google account and allow access.",
+					"فشل الربط مع جوجل. اختار حساب جوجل بتاعك واسمح بالوصول.",
+				);
+	});
 	const [busy, wait] = useState(false);
 	const q = useQuery({
 		queryKey: ["google"],
