@@ -1,11 +1,72 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CalendarCheck, Globe } from "lucide-react";
+import {
+	Building2,
+	CalendarCheck,
+	CheckCircle2,
+	Clock,
+	Globe,
+} from "lucide-react";
 import { request, type T } from "./client";
 
 type Page = { name: string; company: string; zone: string; slots: string[] };
 
-// Public page behind the owner's QR: pick a free time, leave name and phone, wait for confirmation.
+const COUNTRIES = [
+	["+20", "Egypt", "مصر"],
+	["+971", "UAE", "الإمارات"],
+	["+966", "Saudi Arabia", "السعودية"],
+	["+965", "Kuwait", "الكويت"],
+	["+974", "Qatar", "قطر"],
+	["+973", "Bahrain", "البحرين"],
+	["+968", "Oman", "عُمان"],
+	["+962", "Jordan", "الأردن"],
+	["+961", "Lebanon", "لبنان"],
+	["+970", "Palestine", "فلسطين"],
+	["+964", "Iraq", "العراق"],
+	["+963", "Syria", "سوريا"],
+	["+967", "Yemen", "اليمن"],
+	["+212", "Morocco", "المغرب"],
+	["+216", "Tunisia", "تونس"],
+	["+213", "Algeria", "الجزائر"],
+	["+218", "Libya", "ليبيا"],
+	["+249", "Sudan", "السودان"],
+	["+1", "USA / Canada", "أمريكا / كندا"],
+	["+44", "United Kingdom", "المملكة المتحدة"],
+	["+49", "Germany", "ألمانيا"],
+	["+33", "France", "فرنسا"],
+	["+39", "Italy", "إيطاليا"],
+	["+34", "Spain", "إسبانيا"],
+	["+31", "Netherlands", "هولندا"],
+	["+41", "Switzerland", "سويسرا"],
+	["+46", "Sweden", "السويد"],
+	["+47", "Norway", "النرويج"],
+	["+45", "Denmark", "الدنمارك"],
+	["+43", "Austria", "النمسا"],
+	["+32", "Belgium", "بلجيكا"],
+	["+351", "Portugal", "البرتغال"],
+	["+30", "Greece", "اليونان"],
+	["+48", "Poland", "بولندا"],
+	["+90", "Turkey", "تركيا"],
+	["+91", "India", "الهند"],
+	["+92", "Pakistan", "باكستان"],
+	["+880", "Bangladesh", "بنغلاديش"],
+	["+63", "Philippines", "الفلبين"],
+	["+62", "Indonesia", "إندونيسيا"],
+	["+60", "Malaysia", "ماليزيا"],
+	["+65", "Singapore", "سنغافورة"],
+	["+86", "China", "الصين"],
+	["+81", "Japan", "اليابان"],
+	["+82", "South Korea", "كوريا الجنوبية"],
+	["+61", "Australia", "أستراليا"],
+	["+64", "New Zealand", "نيوزيلندا"],
+	["+55", "Brazil", "البرازيل"],
+	["+52", "Mexico", "المكسيك"],
+	["+27", "South Africa", "جنوب أفريقيا"],
+	["+234", "Nigeria", "نيجيريا"],
+	["+254", "Kenya", "كينيا"],
+] as const;
+
+// Public page behind the owner's QR: pick a free time, leave full details, wait for confirmation.
 export default function Booking() {
 	const token = location.hash.split("/")[1] || "";
 	const [ar, setAr] = useState(
@@ -21,8 +82,13 @@ export default function Booking() {
 		queryFn: () => request<Page>("book/" + token),
 	});
 	const [start, pick] = useState("");
+	const [dial, setDial] = useState("+20");
 	const [busy, wait] = useState(false);
-	const [done, finish] = useState(false);
+	const [done, finish] = useState<{
+		name: string;
+		phone: string;
+		topic: string;
+	} | null>(null);
 	const [error, fail] = useState("");
 	const d = page.data;
 	const day = (s: string) =>
@@ -43,6 +109,14 @@ export default function Booking() {
 		days.set(day(s), [...(days.get(day(s)) || []), s]);
 	const [chosen, choose] = useState("");
 	const shown = days.has(chosen) ? chosen : [...days.keys()][0];
+
+	function combinePhone(raw: string) {
+		const trimmed = raw.trim();
+		if (trimmed.startsWith("+")) return trimmed;
+		const local = trimmed.replace(/^0+/, "");
+		return `${dial} ${local}`.trim();
+	}
+
 	return (
 		<div className="login">
 			<header>
@@ -68,11 +142,15 @@ export default function Booking() {
 			</header>
 			<div className="login-stage">
 				<section className="login-card booking-card">
-					<div className="login-emblem" aria-hidden="true">
-						<CalendarCheck />
+					<div className="booking-card-top">
+						<div className="login-emblem" aria-hidden="true">
+							{done ? <CheckCircle2 /> : <CalendarCheck />}
+						</div>
 					</div>
 					{page.isPending ? (
-						<p role="status">{t("Loading…", "جارٍ التحميل…")}</p>
+						<p className="booking-center" role="status">
+							{t("Loading…", "جارٍ التحميل…")}
+						</p>
 					) : !d ? (
 						<p role="alert">
 							{t(
@@ -81,7 +159,7 @@ export default function Booking() {
 							)}
 						</p>
 					) : done ? (
-						<>
+						<div className="booking-done">
 							<h1>{t("Request sent", "تم إرسال الطلب")}</h1>
 							<p role="status">
 								{t(
@@ -89,22 +167,44 @@ export default function Booking() {
 									`${day(start)} · ${time(start)}. سيتم التواصل معك للتأكيد.`,
 								)}
 							</p>
-						</>
+							<div className="booking-receipt">
+								<div>
+									<small>{t("Full name", "الاسم الكامل")}</small>
+									<strong>{done.name}</strong>
+								</div>
+								<div>
+									<small>{t("Phone number", "رقم الهاتف")}</small>
+									<strong dir="ltr">{done.phone}</strong>
+								</div>
+								{done.topic && (
+									<div>
+										<small>{t("Topic", "موضوع الاجتماع")}</small>
+										<strong>{done.topic}</strong>
+									</div>
+								)}
+							</div>
+						</div>
 					) : (
 						<form
+							className="booking-form"
 							onSubmit={async (e) => {
 								e.preventDefault();
 								const f = new FormData(e.currentTarget);
+								const name = String(f.get("name") || "").trim();
+								const phone = combinePhone(String(f.get("phone") || ""));
+								const topic = String(f.get("topic") || "").trim();
+								const note = String(f.get("note") || "").trim();
 								wait(true);
 								fail("");
 								try {
 									await request("book/" + token, {
-										name: String(f.get("name")),
-										phone: String(f.get("phone")),
-										note: String(f.get("note")),
+										name,
+										phone,
+										topic,
+										note,
 										start,
 									});
-									finish(true);
+									finish({ name, phone, topic });
 								} catch (err) {
 									const reason = (err as Error).message;
 									if (reason === "taken") {
@@ -123,8 +223,8 @@ export default function Booking() {
 														"طلبات كثيرة. حاول لاحقًا.",
 													)
 												: t(
-														"Please check your name and phone number.",
-														"تحقق من الاسم ورقم الهاتف.",
+														"Please check your name, phone number, and details.",
+														"تحقق من الاسم ورقم الهاتف والتفاصيل.",
 													),
 									);
 								} finally {
@@ -132,15 +232,17 @@ export default function Booking() {
 								}
 							}}
 						>
-							<h1>{t(`Book with ${d.name}`, `احجز موعدًا مع ${d.name}`)}</h1>
-							<p>
-								{t(
-									"Choose a free time. Each meeting is 30 minutes and is confirmed after review.",
-									"اختر وقتًا متاحًا. مدة الموعد ٣٠ دقيقة ويتم تأكيده بعد المراجعة.",
-								)}
-							</p>
-							{!days.size && (
+							<div className="booking-intro">
+								<h1>{t(`Book with ${d.name}`, `احجز موعدًا مع ${d.name}`)}</h1>
 								<p>
+									{t(
+										"Pick a free 30-minute slot and share your booking details. Confirmed after review.",
+										"اختر موعدًا متاحًا لمدة ٣٠ دقيقة وأدخل تفاصيل الحجز. يتم التأكيد بعد المراجعة.",
+									)}
+								</p>
+							</div>
+							{!days.size && (
+								<p className="empty-state">
 									{t(
 										"No free times in the next two weeks.",
 										"لا توجد أوقات متاحة خلال الأسبوعين القادمين.",
@@ -148,10 +250,10 @@ export default function Booking() {
 								</p>
 							)}
 							{shown && (
-								<>
+								<div className="settings-group">
 									<fieldset className="book-day">
 										<legend>{t("Day", "اليوم")}</legend>
-										<div className="tabs book-slots">
+										<div className="book-slots book-days-grid">
 											{[...days.keys()].map((label) => (
 												<button
 													key={label}
@@ -168,8 +270,10 @@ export default function Booking() {
 										</div>
 									</fieldset>
 									<fieldset className="book-day">
-										<legend>{t("Time", "الوقت")}</legend>
-										<div className="tabs book-slots">
+										<legend>
+											{t("Time", "الوقت")} · {d.zone}
+										</legend>
+										<div className="book-slots book-times-grid">
 											{days.get(shown)!.map((s) => (
 												<button
 													key={s}
@@ -182,27 +286,84 @@ export default function Booking() {
 											))}
 										</div>
 									</fieldset>
-								</>
+								</div>
 							)}
 							{start && (
-								<>
+								<div className="settings-group booking-details-group">
+									<div className="booking-picked-summary">
+										<Clock />
+										<span>
+											{day(start)} · {time(start)} · {t("30 min", "٣٠ دقيقة")}
+										</span>
+									</div>
 									<label>
-										{t("Your name", "اسمك")}
-										<input name="name" required minLength={2} maxLength={80} />
-									</label>
-									<label>
-										{t("Phone", "رقم الهاتف")}
+										{t("Full name", "الاسم الكامل")}
 										<input
-											name="phone"
-											type="tel"
+											name="name"
 											required
-											pattern="\+?[0-9 ()\-]{7,20}"
-											autoComplete="tel"
+											minLength={2}
+											maxLength={80}
+											autoComplete="name"
+											placeholder={t(
+												"Enter your full name",
+												"اكتب اسمك الكامل",
+											)}
+										/>
+									</label>
+									<div className="booking-phone-field">
+										<span className="booking-field-label">
+											{t("Phone number", "رقم الهاتف")}
+										</span>
+										<div className="phone-row">
+											<select
+												name="country"
+												aria-label={t("Country code", "كود الدولة")}
+												value={dial}
+												onChange={(e) => setDial(e.target.value)}
+											>
+												{COUNTRIES.map(([code, en, arName]) => (
+													<option key={code + en} value={code}>
+														{code} · {t(en, arName)}
+													</option>
+												))}
+											</select>
+											<input
+												name="phone"
+												type="tel"
+												required
+												aria-label={t("Phone number", "رقم الهاتف")}
+												pattern="\+?[0-9 ()\-]{6,20}"
+												autoComplete="tel-national"
+												placeholder={
+													dial === "+20" ? "10 1234 5678" : "50 123 4567"
+												}
+											/>
+										</div>
+									</div>
+									<label>
+										{t("Topic", "موضوع الاجتماع")}
+										<input
+											name="topic"
+											required
+											minLength={2}
+											maxLength={120}
+											placeholder={t(
+												"e.g. Partnership, project update, consultation",
+												"مثال: شراكة، متابعة مشروع، استشارة",
+											)}
 										/>
 									</label>
 									<label>
-										{t("Reason (optional)", "سبب الموعد (اختياري)")}
-										<textarea name="note" maxLength={500} rows={3} />
+										{t("Booking details", "تفاصيل الحجز")}
+										<textarea
+											name="note"
+											maxLength={500}
+											rows={3}
+											placeholder={t(
+												"Share agenda points, questions, or any helpful context…",
+												"اكتب النقاط المهمة أو الأسئلة أو أي تفاصيل إضافية…",
+											)}
+										/>
 									</label>
 									<button type="submit" className="primary" disabled={busy}>
 										{t(
@@ -210,7 +371,7 @@ export default function Booking() {
 											`اطلب ${day(start)} · ${time(start)}`,
 										)}
 									</button>
-								</>
+								</div>
 							)}
 							{error && <p role="alert">{error}</p>}
 						</form>

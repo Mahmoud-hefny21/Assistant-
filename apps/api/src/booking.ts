@@ -99,6 +99,11 @@ booking.post(
 					.string()
 					.trim()
 					.regex(/^\+?[0-9 ()-]{7,20}$/),
+				topic: z
+					.string()
+					.transform((v) => v.replace(/\p{C}/gu, "").trim())
+					.pipe(z.string().max(120))
+					.default(""),
 				note: z
 					.string()
 					.transform((v) => v.replace(/(?!\n)\p{C}/gu, "").trim())
@@ -110,7 +115,9 @@ booking.post(
 			.parse(req.body);
 		const c = await config();
 		const title = "Booking · " + d.name;
-		const body = d.phone + (d.note ? "\n\n" + d.note : "");
+		const body = [d.phone, d.topic ? "Topic: " + d.topic : "", d.note]
+			.filter(Boolean)
+			.join("\n\n");
 		await db.$transaction(async (tx) => {
 			// one booking at a time, so two visitors can't take the same slot or overshoot the cap
 			await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('booking'))`;
@@ -143,7 +150,12 @@ booking.post(
 					search: normalize(title + " " + body),
 					start: d.start,
 					end: new Date(Date.parse(d.start) + slot),
-					meta: { booking: "1", phone: d.phone, sender: d.name },
+					meta: {
+						booking: "1",
+						phone: d.phone,
+						sender: d.name,
+						...(d.topic ? { topic: d.topic } : {}),
+					},
 				},
 			});
 			// nobody signed in made this, so every user who can see it gets an alert

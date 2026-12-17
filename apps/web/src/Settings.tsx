@@ -8,6 +8,7 @@ import {
 	QrCode,
 	Settings2,
 	ShieldCheck,
+	Trash2,
 	User,
 	UserCircle,
 } from "lucide-react";
@@ -92,8 +93,7 @@ export function Settings({
 		);
 	}
 
-	const activePhoto =
-		tab === "workspace" && config ? config.logo : own.photo;
+	const activePhoto = tab === "workspace" && config ? config.logo : own.photo;
 	const setActivePhoto =
 		tab === "workspace" && config
 			? (logo: string) => update({ logo })
@@ -237,10 +237,7 @@ export function Settings({
 						className="settings-simple-form"
 						onInvalid={() =>
 							notify(
-								t(
-									"Not saved. Check the fields.",
-									"لم يتم الحفظ. راجع الحقول.",
-								),
+								t("Not saved. Check the fields.", "لم يتم الحفظ. راجع الحقول."),
 								"error",
 							)
 						}
@@ -268,10 +265,7 @@ export function Settings({
 									<input
 										className="sr-only"
 										type="file"
-										aria-label={t(
-											"Image up to 60 KB",
-											"صورة حتى ٦٠ كيلوبايت",
-										)}
+										aria-label={t("Image up to 60 KB", "صورة حتى ٦٠ كيلوبايت")}
 										accept="image/jpeg,image/png,image/webp"
 										onChange={(e) => {
 											const f = e.target.files?.[0];
@@ -463,7 +457,9 @@ export function Settings({
 								<Push t={t} />
 							</div>
 							<details className="import-box settings-more">
-								<summary>{t("AI settings & limits", "إعدادات الذكاء الاصطناعي")}</summary>
+								<summary>
+									{t("AI settings & limits", "إعدادات الذكاء الاصطناعي")}
+								</summary>
 								<form
 									className="import-body"
 									onSubmit={(e) => {
@@ -550,7 +546,7 @@ export function Settings({
 							{t("AI review", "المراجعة")}
 						</a>
 						<a href="#trash">
-							<Building2 />
+							<Trash2 />
 							{t("Trash", "المحذوفات")}
 						</a>
 					</div>
